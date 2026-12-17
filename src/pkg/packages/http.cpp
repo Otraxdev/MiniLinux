@@ -104,7 +104,8 @@ static bool is_redirect(int code) {
   return code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
 }
 
-Result get(Context& ctx, const String& url, Print& sink, Progress progress, const char* agent) {
+Result get(Context& ctx, const String& url, Print& sink, Progress progress, const char* agent,
+           bool https_only) {
   Result r;
   String cur = url;
   if (WiFi.status() != WL_CONNECTED) {
@@ -113,6 +114,11 @@ Result get(Context& ctx, const String& url, Print& sink, Progress progress, cons
   }
   for (int hop = 0; hop <= 5; hop++) {
     r.final_url = cur;
+    if (https_only && !cur.startsWith("https://")) {
+      r.code = -6;
+      r.error = "refused: not https";
+      return r;
+    }
     // Resolve first, so "no DNS answer" isn't reported as "connection refused".
     String host = host_of(cur);
     IPAddress ip;

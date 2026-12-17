@@ -21,9 +21,10 @@ using Progress = void (*)(Context&, size_t received, int total);
 
 // Downloads `url` into `sink`, following up to 5 redirects (also between
 // http and https). Ctrl-C stops it. A sink that returns a short write ends
-// the download with sink_full set (the status code is kept).
+// the download with sink_full set (the status code is kept). With https_only, a plain http
+// URL or a redirect to one is refused before connecting.
 Result get(Context& ctx, const String& url, Print& sink, Progress progress = nullptr,
-           const char* user_agent = "curl/minilinux-1.0");
+           const char* user_agent = "curl/minilinux-1.0", bool https_only = false);
 
 // "example.com" -> "http://example.com"
 String fix_url(const char* u);

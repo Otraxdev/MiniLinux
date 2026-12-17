@@ -4,8 +4,10 @@
 
 #include <vector>
 
+#include "../cmds/registry.h"
 #include "../shell/session.h"
 #include "../vfs/vfs.h"
+#include "online.h"
 #include "packages/list.h"
 
 namespace pkg {
@@ -111,6 +113,7 @@ void begin() {
     if (line.length() && find(line.c_str())) g_installed.push_back(line);
   }
   f.close();
+  online::begin();
 }
 
 const Package* all(size_t* count) {
@@ -161,7 +164,7 @@ const Command* find_command(const char* name) {
     for (size_t i = 0; i < p.command_count; i++)
       if (!strcmp(p.commands[i].name, name)) return &p.commands[i];
   }
-  return nullptr;
+  return online::find_command(name);
 }
 
 int complete(const char* prefix, size_t len, const char** out, int max) {
@@ -171,96 +174,210 @@ int complete(const char* prefix, size_t len, const char** out, int max) {
     for (size_t i = 0; i < p.command_count && n < max; i++)
       if (!strncmp(p.commands[i].name, prefix, len)) out[n++] = p.commands[i].name;
   }
+  if (n < max) n += online::complete(prefix, len, out + n, max - n);
   return n;
 }
 
 }  // namespace pkg
 
+
 // ------------------------------------------------------------------ apt command
+// Every package comes from the signed package list on the MiniLinux website. "builtin"
+// packages are already in the firmware and are switched on; "python" packages are
+// downloaded, checked against the list and saved under /usr/lib/apt.
+using pkg::Index;
+using pkg::OnlinePackage;
 using pkg::Package;
+namespace online = pkg::online;
 
 static void apt_usage(Tty& o) {
   o.print(
-      "MiniLinux apt 1.0 - install the tools that come with MiniLinux\r\n"
+      "MiniLinux apt 2.0 - install packages from the MiniLinux package list\r\n"
       "\r\n"
-      "usage: apt list [--installed]   list packages\r\n"
+      "usage: apt update               fetch the signed package list\r\n"
+      "       apt list [--installed]   list packages\r\n"
       "       apt search WORD          find packages\r\n"
       "       apt show PACKAGE         details of a package\r\n"
       "       apt install PACKAGE...   install packages\r\n"
       "       apt remove PACKAGE...    remove packages\r\n"
-      "       apt update | upgrade     check the package list\r\n"
+      "       apt upgrade              install newer versions\r\n"
       "\r\n"
-      "Packages are MiniLinux's own small versions of popular tools, built into the\r\n"
-      "firmware. Installing one makes its commands available.\r\n");
+      "Packages come only from the MiniLinux package list, which must carry a valid\r\n"
+      "signature. They are MiniLinux's own programs, not Debian packages.\r\n");
 }
 
-static void list_line(Tty& o, const Package& p) {
-  o.printf("\x1b[32m%s\x1b[0m/minilinux %s all%s\r\n", p.name, p.version,
-           pkg::installed(&p) ? " [installed]" : "");
+static bool is_installed(const OnlinePackage& p) {
+  if (p.kind == "builtin") {
+    const Package* b = pkg::find(p.name.c_str());
+    return b && pkg::installed(b);
+  }
+  return online::is_installed(p.name.c_str());
 }
 
-static int apt_change(Context& ctx, int argc, char** argv, bool install) {
+static void list_line(Tty& o, const String& name, const String& version, const char* tag) {
+  o.printf("\x1b[32m%s\x1b[0m/minilinux %s all%s\r\n", name.c_str(), version.c_str(), tag);
+}
+
+static String status_tag(const OnlinePackage& p) {
+  if (!is_installed(p)) return "";
+  if (p.kind == "python") {
+    String v = online::installed_version(p.name.c_str());
+    if (v != p.version) return " [installed, upgradable from " + v + "]";
+  }
+  return " [installed]";
+}
+
+// Package named `name` in the list, or the one providing command `name`.
+static const OnlinePackage* locate(Tty& o, const Index& idx, const char* name) {
+  const OnlinePackage* p = pkg::find_online(idx, name);
+  if (p) return p;
+  for (auto& q : idx.packages) {
+    bool provides = false;
+    if (q.kind == "python") {
+      for (auto& c : q.commands) provides |= c.name == name;
+    } else {
+      const Package* b = pkg::provider(name);
+      provides = b && q.name == b->name;
+    }
+    if (provides) {
+      o.printf("Note, selecting '%s' instead of '%s'\r\n", q.name.c_str(), name);
+      return &q;
+    }
+  }
+  return nullptr;
+}
+
+static int apt_install(Context& ctx, int argc, char** argv) {
   Tty& o = ctx.out;
-  std::vector<const Package*> todo;
   int named = 0;
+  for (int i = 2; i < argc; i++) named += argv[i][0] != '-';
+  if (!named) {
+    o.print("E: No packages given. Example: apt install nano\r\n");
+    return 100;
+  }
+  Index idx;
+  if (!online::ensure(ctx, idx)) return 100;
+  std::vector<const OnlinePackage*> todo;
   for (int i = 2; i < argc; i++) {
     if (argv[i][0] == '-') continue;  // accept -y and friends
-    named++;
-    const Package* p = pkg::find(argv[i]);
+    const OnlinePackage* p = locate(o, idx, argv[i]);
     if (!p) {
-      // Maybe they typed a command name, e.g. "apt install ping".
-      const Package* prov = pkg::provider(argv[i]);
-      if (!prov) {
-        o.printf("E: Unable to locate package %s\r\n", argv[i]);
-        return 100;
-      }
-      o.printf("Note, selecting '%s' instead of '%s'\r\n", prov->name, argv[i]);
-      p = prov;
+      o.printf("E: Unable to locate package %s\r\n", argv[i]);
+      return 100;
     }
-    bool have = pkg::installed(p);
-    if (install && have) {
-      o.printf("%s is already the newest version (%s).\r\n", p->name, p->version);
-      continue;
+    if (p->kind == "builtin" && !pkg::find(p->name.c_str())) {
+      o.printf("E: %s needs a newer MiniLinux firmware.\r\n", p->name.c_str());
+      return 100;
     }
-    if (!install && !have) {
-      o.printf("Package '%s' is not installed, so not removed\r\n", p->name);
+    if (is_installed(*p) && status_tag(*p) == " [installed]") {
+      o.printf("%s is already the newest version (%s).\r\n", p->name.c_str(), p->version.c_str());
       continue;
     }
     bool dup = false;
     for (auto q : todo) dup |= q == p;
     if (!dup) todo.push_back(p);
   }
-  if (!named) {
-    o.printf("E: No packages given. Example: apt %s nano\r\n", install ? "install" : "remove");
-    return 100;
-  }
-  o.print("Reading package lists... Done\r\nBuilding dependency tree... Done\r\n");
+  o.print("Reading package lists... Done\r\n");
   if (todo.empty()) {
     o.print("0 upgraded, 0 newly installed, 0 to remove.\r\n");
     return 0;
   }
-  o.printf("The following %s will be %s:\r\n ", install ? "NEW packages" : "packages",
-           install ? "installed" : "REMOVED");
-  for (auto p : todo) o.printf(" %s", p->name);
+  o.print("The following NEW packages will be installed:\r\n ");
+  for (auto p : todo) o.printf(" %s", p->name.c_str());
   o.print("\r\n");
-  o.printf("0 upgraded, %u newly installed, %u to remove.\r\n",
-           install ? (unsigned)todo.size() : 0u, install ? 0u : (unsigned)todo.size());
+  int failed = 0;
+  const char* first_cmd = nullptr;
   for (auto p : todo) {
-    if (install) {
-      pkg::install(p);
-      o.printf("Setting up %s (%s) ...\r\n", p->name, p->version);
+    if (p->kind == "builtin") {
+      const Package* b = pkg::find(p->name.c_str());
+      pkg::install(b);
+      first_cmd = b->commands[0].name;
+    } else if (!online::install(ctx, *p)) {
+      failed++;
+      continue;
     } else {
-      pkg::remove(p);
-      o.printf("Removing %s (%s) ...\r\n", p->name, p->version);
+      first_cmd = p->commands.empty() ? nullptr : p->commands[0].name.c_str();
     }
+    o.printf("Setting up %s (%s) ...\r\n", p->name.c_str(), p->version.c_str());
   }
-  if (install && todo.size() == 1) {
-    o.printf("\r\nDone. Try it: \x1b[1m%s\x1b[0m\r\n", todo[0]->commands[0].name);
+  if (failed) {
+    o.printf("E: %d package(s) were not installed.\r\n", failed);
+    return 100;
   }
+  if (todo.size() == 1 && first_cmd && find_command(first_cmd))
+    o.printf("\r\nDone. Try it: \x1b[1m%s\x1b[0m\r\n", first_cmd);
   return 0;
 }
 
-static bool contains_ci(const char* hay, const char* needle) {
+static int apt_remove(Context& ctx, int argc, char** argv) {
+  Tty& o = ctx.out;
+  int named = 0, removed = 0;
+  for (int i = 2; i < argc; i++) {
+    if (argv[i][0] == '-') continue;
+    named++;
+    const Package* b = pkg::find(argv[i]);
+    if (!b) {
+      const Package* prov = pkg::provider(argv[i]);
+      if (prov && pkg::installed(prov)) b = prov;
+    }
+    if (b && pkg::installed(b)) {
+      pkg::remove(b);
+      o.printf("Removing %s (%s) ...\r\n", b->name, b->version);
+      removed++;
+    } else if (online::is_installed(argv[i])) {
+      String v = online::installed_version(argv[i]);
+      online::remove(ctx, argv[i]);
+      o.printf("Removing %s (%s) ...\r\n", argv[i], v.c_str());
+      removed++;
+    } else {
+      o.printf("Package '%s' is not installed, so not removed\r\n", argv[i]);
+    }
+  }
+  if (!named) {
+    o.print("E: No packages given. Example: apt remove nano\r\n");
+    return 100;
+  }
+  o.printf("0 upgraded, 0 newly installed, %d to remove.\r\n", removed);
+  return 0;
+}
+
+static int apt_upgrade(Context& ctx) {
+  Tty& o = ctx.out;
+  if (!online::update(ctx)) return 100;
+  Index idx;
+  if (!online::ensure(ctx, idx)) return 100;
+  int done = 0, failed = 0;
+  std::vector<String> names;
+  online::installed_names(names);
+  for (auto& n : names) {
+    const OnlinePackage* p = pkg::find_online(idx, n.c_str());
+    if (!p || p->kind != "python" || online::installed_version(n.c_str()) == p->version) continue;
+    o.printf("Upgrading %s to %s ...\r\n", n.c_str(), p->version.c_str());
+    if (online::install(ctx, *p))
+      done++;
+    else
+      failed++;
+  }
+  o.printf("%d upgraded, 0 newly installed, 0 to remove.\r\n", done);
+  if (failed) o.printf("E: %d package(s) could not be upgraded.\r\n", failed);
+  return failed ? 100 : 0;
+}
+
+static void list_unoffered(Tty& o, const Index* idx) {
+  size_t count;
+  const Package* all = pkg::all(&count);
+  for (size_t i = 0; i < count; i++)
+    if (pkg::installed(&all[i]) && (!idx || !pkg::find_online(*idx, all[i].name)))
+      list_line(o, all[i].name, all[i].version, idx ? " [installed, no longer offered]" : " [installed]");
+  std::vector<String> names;
+  online::installed_names(names);
+  for (auto& n : names)
+    if (!idx || !pkg::find_online(*idx, n.c_str()))
+      list_line(o, n, online::installed_version(n.c_str()),
+                idx ? " [installed, no longer offered]" : " [installed]");
+}
+
+static bool contains_ci(const String& hay, const char* needle) {
   String h = hay, n = needle;
   h.toLowerCase();
   n.toLowerCase();
@@ -274,43 +391,37 @@ int cmd_apt(Context& ctx, int argc, char** argv) {
     return argc < 2 ? 1 : 0;
   }
   const char* sub = argv[1];
-  size_t count;
-  const Package* all = pkg::all(&count);
+  if (!strcmp(sub, "install")) return apt_install(ctx, argc, argv);
+  if (!strcmp(sub, "remove") || !strcmp(sub, "purge")) return apt_remove(ctx, argc, argv);
+  if (!strcmp(sub, "update")) return online::update(ctx) ? 0 : 100;
+  if (!strcmp(sub, "upgrade") || !strcmp(sub, "full-upgrade")) return apt_upgrade(ctx);
 
-  if (!strcmp(sub, "install")) return apt_change(ctx, argc, argv, true);
-  if (!strcmp(sub, "remove") || !strcmp(sub, "purge")) return apt_change(ctx, argc, argv, false);
-
-  if (!strcmp(sub, "update")) {
-    o.print("Hit:1 minilinux built-in packages\r\nReading package lists... Done\r\n");
-    o.printf("%u packages available, %u installed. All packages are up to date.\r\n",
-             (unsigned)count, (unsigned)pkg::installed_count());
-    return 0;
-  }
-  if (!strcmp(sub, "upgrade") || !strcmp(sub, "full-upgrade")) {
-    o.print("Reading package lists... Done\r\nCalculating upgrade... Done\r\n");
-    o.print("0 upgraded, 0 newly installed, 0 to remove.\r\n");
-    o.print("(Packages are updated together with the MiniLinux firmware.)\r\n");
-    return 0;
-  }
   if (!strcmp(sub, "list")) {
     bool only_installed = argc > 2 && !strcmp(argv[2], "--installed");
+    Index idx;
+    bool have = online::ensure(ctx, idx);
+    if (!have) o.print("W: Showing installed packages only.\r\n");
     o.print("Listing... Done\r\n");
-    for (size_t i = 0; i < count; i++)
-      if (!only_installed || pkg::installed(&all[i])) list_line(o, all[i]);
-    return 0;
+    if (have)
+      for (auto& p : idx.packages)
+        if (!only_installed || is_installed(p)) list_line(o, p.name, p.version, status_tag(p).c_str());
+    list_unoffered(o, have ? &idx : nullptr);
+    return have ? 0 : 100;
   }
   if (!strcmp(sub, "search")) {
     if (argc < 3) {
       o.print("E: You must give at least one search pattern\r\n");
       return 100;
     }
+    Index idx;
+    if (!online::ensure(ctx, idx)) return 100;
     o.print("Sorting... Done\r\nFull Text Search... Done\r\n");
-    for (size_t i = 0; i < count; i++) {
-      const Package& p = all[i];
+    for (auto& p : idx.packages) {
+      const Package* b = p.kind == "builtin" ? pkg::find(p.name.c_str()) : nullptr;
       if (contains_ci(p.name, argv[2]) || contains_ci(p.summary, argv[2]) ||
-          contains_ci(p.description, argv[2])) {
-        list_line(o, p);
-        o.printf("  %s\r\n\r\n", p.summary);
+          (b && contains_ci(b->description, argv[2]))) {
+        list_line(o, p.name, p.version, status_tag(p).c_str());
+        o.printf("  %s\r\n\r\n", p.summary.c_str());
       }
     }
     return 0;
@@ -320,24 +431,35 @@ int cmd_apt(Context& ctx, int argc, char** argv) {
       o.print("E: No packages found\r\n");
       return 100;
     }
-    const Package* p = pkg::find(argv[2]);
+    Index idx;
+    if (!online::ensure(ctx, idx)) return 100;
+    const OnlinePackage* p = pkg::find_online(idx, argv[2]);
     if (!p) {
       o.printf("E: No packages found (%s)\r\n", argv[2]);
       return 100;
     }
-    o.printf("Package: %s\r\nVersion: %s\r\nSection: %s\r\nMaintainer: MiniLinux\r\n",
-             p->name, p->version, p->section);
-    o.printf("Status: %s\r\nProvides commands:", pkg::installed(p) ? "installed" : "not installed");
-    for (size_t i = 0; i < p->command_count; i++) o.printf(" %s", p->commands[i].name);
-    o.printf("\r\nDescription: %s\r\n", p->summary);
-    // Description body, indented like apt does.
-    String d = p->description;
-    int start = 0;
-    while (start <= (int)d.length()) {
-      int nl = d.indexOf('\n', start);
-      if (nl < 0) nl = d.length();
-      o.printf(" %s\r\n", d.substring(start, nl).c_str());
-      start = nl + 1;
+    const Package* b = p->kind == "builtin" ? pkg::find(p->name.c_str()) : nullptr;
+    o.printf("Package: %s\r\nVersion: %s\r\nMaintainer: MiniLinux\r\n", p->name.c_str(), p->version.c_str());
+    o.printf("Type: %s\r\n", p->kind == "builtin" ? "built into the firmware" : "online (Python program)");
+    if (p->kind == "python") {
+      size_t total = 0;
+      for (auto& f : p->files) total += f.size;
+      o.printf("Download-Size: %u bytes\r\n", (unsigned)total);
+    }
+    o.printf("Status: %s\r\nProvides commands:", is_installed(*p) ? "installed" : "not installed");
+    if (b)
+      for (size_t i = 0; i < b->command_count; i++) o.printf(" %s", b->commands[i].name);
+    for (auto& c : p->commands) o.printf(" %s", c.name.c_str());
+    o.printf("\r\nDescription: %s\r\n", p->summary.c_str());
+    if (b) {
+      String d = b->description;
+      int start = 0;
+      while (start <= (int)d.length()) {
+        int nl = d.indexOf('\n', start);
+        if (nl < 0) nl = d.length();
+        o.printf(" %s\r\n", d.substring(start, nl).c_str());
+        start = nl + 1;
+      }
     }
     o.print(" Note: MiniLinux's own implementation, not the Debian program.\r\n");
     return 0;

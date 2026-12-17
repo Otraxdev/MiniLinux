@@ -6,6 +6,7 @@
 #include "../config.h"
 #include "../hal/board.h"
 #include "../pkg/apt.h"
+#include "../pkg/online.h"
 #include "../users/auth.h"
 #include "../vfs/file_tty.h"
 #include "../vfs/vfs.h"
@@ -177,9 +178,17 @@ void Session::run_line(char* line) {
   const Command* cmd = find_command(argv[0]);
   if (!cmd) {
     const pkg::Package* p = pkg::provider(argv[0]);
-    if (p) {
+    String online_pkg;
+    if (!p && pkg::valid_package_name(argv[0])) {
+      pkg::Index idx;  // a Python package from the saved (signed) package list?
+      if (pkg::online::load(idx, nullptr))
+        for (auto& q : idx.packages)
+          for (auto& c : q.commands)
+            if (c.name == argv[0]) online_pkg = q.name;
+    }
+    if (p || online_pkg.length()) {
       tty_.printf("Command '%s' not found, but can be installed with:\r\n\r\napt install %s\r\n\r\n",
-                  argv[0], p->name);
+                  argv[0], p ? p->name : online_pkg.c_str());
     } else {
       tty_.printf("-%s: %s: command not found\r\n", MINILINUX_SHELL, argv[0]);
     }

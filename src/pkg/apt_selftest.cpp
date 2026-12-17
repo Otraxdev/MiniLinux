@@ -8,6 +8,7 @@
 #include "../vfs/vfs.h"
 #include "apt_keys.h"
 #include "index.h"
+#include "online.h"
 #include "sshsig.h"
 
 static bool read_all(Context& ctx, const char* arg, String& out) {
@@ -49,7 +50,12 @@ int cmd_apttest(Context& ctx, int argc, char** argv) {
     if (err.length()) o.printf("notes: %s\r\n", err.c_str());
     return 0;
   }
-  o.print("usage: apttest sig MSGFILE SIGFILE | apttest index FILE\r\n");
+  if (argc == 3 && !strcmp(argv[1], "url")) {
+    pkg::online::set_url(argv[2]);
+    o.printf("package URL: %s\r\n", pkg::online::url().c_str());
+    return 0;
+  }
+  o.print("usage: apttest sig MSGFILE SIGFILE | apttest index FILE | apttest url URL\r\n");
   return 2;
 }
 #endif
