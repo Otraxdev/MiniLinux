@@ -13,3 +13,9 @@ third_party/
 *.key
 secrets.h
 .claude/settings.local.json
+
+# Package signing key (must stay on the owner PC, never in git)
+*signing-key*
+
+# Superpowers plan workspaces
+.superpowers/
