@@ -1,14 +1,16 @@
 // docker: MiniLinux's own small container tool, in the spirit of Docker. Not the real
 // Docker: that needs the Linux kernel and far more memory than an ESP32 has.
 //
-// An image is a folder of files plus the Python command to run. A container is a copy
-// of that folder that its program sees as "/", with its own environment variables and a
-// log. Containers run attached to the terminal or in the background (-d), one at a time,
-// because the board has room for one Python interpreter.
+// An image is a folder of files plus the command to run: a Python program, or a
+// WebAssembly (.wasm) program, which can come from Docker Hub (docker pull, registry.cpp).
+// A container is a copy of that folder that its program sees as "/", with its own
+// environment variables and a log. Containers run attached to the terminal or in the
+// background (-d), one at a time, because the board has room for one program.
 //
-//   /var/lib/docker/images/<name:tag>/{config,rootfs/}
+//   /var/lib/docker/images/<name:tag>/{config,rootfs/}   ("user/app" is stored as "user+app")
 //   /var/lib/docker/containers/<name>/{config,rootfs/,log,log.old}
 #include <Arduino.h>
+#include <WiFi.h>
 #include <esp_random.h>
 #include <string.h>
 #include <time.h>
@@ -24,13 +26,16 @@
 #include "../apt.h"
 #include "dockerfile.h"
 #include "list.h"
+#include "oci.h"
 #include "pyrun.h"
+#include "registry.h"
+#include "wasm.h"
 
 namespace {
 
 namespace df = dockerfile;
 
-const char kVersion[] = "1.0";
+const char kVersion[] = "1.1";
 const char kImages[] = "/var/lib/docker/images";
 const char kContainers[] = "/var/lib/docker/containers";
 const char kTmp[] = "/var/lib/docker/tmp";
@@ -70,7 +75,27 @@ struct Container {
   uint32_t finished = 0;
 };
 
-String image_dir(const String& ref) { return String(kImages) + "/" + ref; }
+String image_dir(const String& ref) {
+  String d = ref;
+  d.replace("/", "+");  // wasmedge/example-wasi:latest -> wasmedge+example-wasi:latest
+  return String(kImages) + "/" + d;
+}
+
+// An image name as docker takes it: "app", "app:1.0", "user/app", "docker.io/user/app:v2".
+bool parse_name(const String& q, std::string& name, std::string& tag, std::string& err) {
+  oci::Ref r;
+  if (!oci::parse_ref(D(q), r, err)) return false;
+  name = r.name();
+  tag = r.tag;
+  return true;
+}
+
+// The container's program: Python or a .wasm file. False with err when it is neither.
+bool check_command(const std::vector<String>& cmd, std::string& err) {
+  std::vector<std::string> c, args;
+  for (auto& a : cmd) c.push_back(D(a));
+  return df::wasm_args(c, args) || df::python_args(c, args, err);
+}
 String container_dir(const String& name) { return String(kContainers) + "/" + name; }
 
 uint32_t now_epoch() {
@@ -407,7 +432,7 @@ bool find_container(const String& q, Container& out, String* err) {
 
 bool find_image(const String& q, Image& out, String* err) {
   std::string name, tag, e;
-  if (df::parse_image_ref(D(q), name, tag, e) && load_image(S(df::image_ref(name, tag)), out))
+  if (parse_name(q, name, tag, e) && load_image(S(df::image_ref(name, tag)), out))
     return true;
   std::vector<Image> list;
   all_images(list);
@@ -490,10 +515,87 @@ bool pull_builtin(Tty& o, const std::string& name, const std::string& tag) {
   return true;
 }
 
-// Makes sure image `q` is on the board, unpacking a built-in one if it is missing.
-bool ensure_image(Tty& o, const String& q, Image& out) {
+// Downloads a WebAssembly image from Docker Hub. Prints what happens.
+bool pull_remote(Context& ctx, const std::string& name, const std::string& tag) {
+  Tty& o = ctx.out;
+  oci::Ref ref;
+  std::string perr;
+  if (!oci::parse_ref(name + ":" + tag, ref, perr)) {
+    o.printf("docker: %s\r\n", perr.c_str());
+    return false;
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    o.print("docker: no network connection: connect to Wi-Fi first (wifi connect ...)\r\n");
+    return false;
+  }
+  String work = String(kTmp) + "/pull-" + new_id();
+  make_dirs(work + "/rootfs");
+  size_t free_bytes = fs_free();
+  size_t space = free_bytes > kSpareBytes ? free_bytes - kSpareBytes : 0;
+  registry::Pulled p;
+  String err;
+  if (!registry::pull(ctx, ref, work + "/rootfs", space, p, &err)) {
+    o.printf("%s\r\n", err.c_str());
+    remove_path(work);
+    return false;
+  }
+  Image im;
+  im.ref = S(ref.full());
+  im.id = p.config_id;
+  im.created = now_epoch();
+  im.entrypoint = p.entrypoint;
+  im.cmd = p.cmd;
+  im.workdir = p.workdir;
+  for (auto& e : p.env) {
+    int eq = e.indexOf('=');
+    if (eq > 0) add_env(im.env, e.substring(0, eq), e.substring(eq + 1));
+  }
+  std::vector<String> cmd = im.entrypoint;
+  for (auto& a : im.cmd) cmd.push_back(a);
+  std::string cerr;
+  if ((cmd.empty() || !check_command(cmd, cerr)) && p.wasm.size() == 1) {
+    // No command, or one for another runtime's options: run the image's only program.
+    im.entrypoint.clear();
+    im.cmd = {p.wasm[0].path};
+  }
+  if (!save_image(work, im)) {
+    o.print("docker: could not save the image (filesystem full?)\r\n");
+    remove_path(work);
+    return false;
+  }
+  String dest = image_dir(im.ref);
+  const char* e = nullptr;
+  make_dirs(kImages);
+  remove_path(dest);
+  if (!vfs::rename(work, dest, &e)) {
+    o.printf("docker: could not save the image: %s\r\n", e ? e : "rename failed");
+    remove_path(work);
+    return false;
+  }
+  o.printf("Digest: %s\r\nStatus: Downloaded newer image for %s\r\n", p.digest.c_str(), im.ref.c_str());
+  size_t have = wasm_memory_available();
+  for (auto& w : p.wasm) {
+    size_t need = w.pages > 0 ? (size_t)w.pages * 65536 : 0;
+    if (need + 32 * 1024 > have)
+      o.printf("Note: %s needs %u KB of memory at start; this board has %u KB free for\r\n"
+               "WebAssembly, so it won't run here.%s\r\n",
+               w.path.c_str(), (unsigned)(need / 1024), (unsigned)(have / 1024),
+               wasm_board_has_psram() ? "" : " An ESP32-S3 with PSRAM runs it.");
+  }
+  return true;
+}
+
+// Gets image name:tag: a built-in one is unpacked, any other comes from Docker Hub.
+bool pull_image(Context& ctx, const std::string& name, const std::string& tag) {
+  if (builtin_image(name)) return pull_builtin(ctx.out, name, tag);
+  return pull_remote(ctx, name, tag);
+}
+
+// Makes sure image `q` is on the board, getting it if it is missing.
+bool ensure_image(Context& ctx, const String& q, Image& out) {
+  Tty& o = ctx.out;
   std::string name, tag, err;
-  if (!df::parse_image_ref(D(q), name, tag, err)) {
+  if (!parse_name(q, name, tag, err)) {
     o.printf("docker: %s\r\n", err.c_str());
     return false;
   }
@@ -501,13 +603,7 @@ bool ensure_image(Tty& o, const String& q, Image& out) {
   String e;
   if (find_image(q, out, &e)) return true;  // an image id
   o.printf("Unable to find image '%s' locally\r\n", df::image_ref(name, tag).c_str());
-  if (!builtin_image(name)) {
-    o.printf("docker: Error: pull access denied for %s: there is no registry on MiniLinux.\r\n"
-             "Built-in images: hello-world, python. Make your own with docker build.\r\n",
-             name.c_str());
-    return false;
-  }
-  return pull_builtin(o, name, tag) && load_image(S(df::image_ref(name, tag)), out);
+  return pull_image(ctx, name, tag) && load_image(S(df::image_ref(name, tag)), out);
 }
 
 // ------------------------------------------------------------------ run / start
@@ -544,10 +640,16 @@ pyrun::Job make_job(const Container& c) {
   std::vector<std::string> cmd, args;
   for (auto& a : c.cmd) cmd.push_back(D(a));
   std::string err;
-  df::python_args(cmd, args, err);  // checked when the container was made
+  job.sandbox.root = container_dir(c.name) + "/rootfs";
+  if (df::wasm_args(cmd, args)) {
+    args[0] = df::join_path(D(c.workdir), args[0]);  // the program, inside the container
+    job.wasm = job.sandbox.root + S(args[0]);
+    for (auto& e : c.env) job.env.push_back(e.first + "=" + e.second);
+  } else {
+    df::python_args(cmd, args, err);  // checked when the container was made
+  }
   for (auto& a : args) job.args.push_back(S(a));
   job.cwd = c.workdir;
-  job.sandbox.root = container_dir(c.name) + "/rootfs";
   job.sandbox.mounts = c.mounts;
   job.log_path = container_dir(c.name) + "/log";
   job.owner = c.name;
@@ -612,8 +714,8 @@ bool start_background(Tty& o, Container& c) {
 void usage(Tty& o) {
   o.print(
       "Usage:  docker COMMAND\r\n\r\n"
-      "MiniLinux's own small container tool. Containers run Python programs, each in a\r\n"
-      "folder of its own; one container runs at a time (the board's memory allows one).\r\n\r\n"
+      "MiniLinux's own small container tool. Containers run Python or WebAssembly (.wasm)\r\n"
+      "programs, each in a folder of its own; one container runs at a time.\r\n\r\n"
       "Commands:\r\n"
       "  run [OPTIONS] IMAGE [CMD...]   create a container and start it\r\n"
       "      -d  in the background     -it  attached (the default; Ctrl-C stops it)\r\n"
@@ -625,9 +727,12 @@ void usage(Tty& o) {
       "  rm [-f] NAME...                remove containers\r\n"
       "  build -t NAME[:TAG] [-f FILE] [DIR]   build an image from a Dockerfile\r\n"
       "  images | pull IMAGE | rmi [-f] IMAGE...\r\n"
+      "      pull gets WebAssembly images (platform wasi/wasm) from Docker Hub; Linux images\r\n"
+      "      can't run on an ESP32. Big ones need an ESP32-S3 with PSRAM.\r\n"
       "  container prune | image prune  remove stopped containers / unused images\r\n"
       "  info | version\r\n\r\n"
-      "Built-in images: hello-world, python. Try: docker run hello-world\r\n");
+      "Built-in images: hello-world, python. Try: docker run hello-world\r\n"
+      "From Docker Hub: docker run secondstate/rust-example-hello\r\n");
 }
 
 int cmd_ps(Context& ctx, int argc, char** argv) {
@@ -672,7 +777,7 @@ int cmd_images(Context& ctx, int argc, char** argv) {
       o.printf("%s\r\n", im.id.c_str());
       continue;
     }
-    int colon = im.ref.indexOf(':');
+    int colon = im.ref.lastIndexOf(':');
     String created = ago(im.created);
     o.printf("%s %s %s   %s %s\r\n", cell(im.ref.substring(0, colon), 14).c_str(),
              cell(im.ref.substring(colon + 1), 10).c_str(), im.id.c_str(),
@@ -685,21 +790,17 @@ int cmd_images(Context& ctx, int argc, char** argv) {
 int cmd_pull(Context& ctx, int argc, char** argv) {
   Tty& o = ctx.out;
   if (argc < 3) {
-    o.print("Usage: docker pull IMAGE   (built-in images: hello-world, python)\r\n");
+    o.print("Usage: docker pull IMAGE   (hello-world, python, or a WebAssembly image from\r\n"
+            "Docker Hub, e.g. secondstate/rust-example-hello)\r\n");
     return 2;
   }
   std::string name, tag, err;
-  if (!df::parse_image_ref(argv[2], name, tag, err)) {
+  if (!parse_name(argv[2], name, tag, err)) {
     o.printf("docker: %s\r\n", err.c_str());
     return 1;
   }
-  if (!builtin_image(name)) {
-    o.printf("Error: pull access denied for %s: there is no registry on MiniLinux.\r\n"
-             "Built-in images: hello-world, python. Make your own with docker build.\r\n",
-             name.c_str());
-    return 1;
-  }
-  return pull_builtin(o, name, tag) ? 0 : 1;
+  sync_state();
+  return pull_image(ctx, name, tag) ? 0 : 1;
 }
 
 // Creates a container from parsed run options. Prints errors.
@@ -828,9 +929,10 @@ String unique_name() {
   return "container_" + new_id();
 }
 
-bool create_container(Tty& o, const RunOptions& r, Container& c) {
+bool create_container(Context& ctx, const RunOptions& r, Container& c) {
+  Tty& o = ctx.out;
   Image im;
-  if (!ensure_image(o, r.image, im)) return false;
+  if (!ensure_image(ctx, r.image, im)) return false;
   c = Container();
   c.name = r.name.length() ? r.name : unique_name();
   if (vfs::exists(container_dir(c.name))) {
@@ -843,10 +945,8 @@ bool create_container(Tty& o, const RunOptions& r, Container& c) {
   c.image = im.ref;
   c.cmd = im.entrypoint;
   for (auto& a : (r.cmd.empty() ? im.cmd : r.cmd)) c.cmd.push_back(a);
-  std::vector<std::string> cmd, args;
-  for (auto& a : c.cmd) cmd.push_back(D(a));
   std::string err;
-  if (!df::python_args(cmd, args, err)) {
+  if (!check_command(c.cmd, err)) {
     o.printf("docker: %s\r\n", err.c_str());
     return false;
   }
@@ -883,7 +983,7 @@ int cmd_run(Context& ctx, int argc, char** argv) {
   sync_state();
   if (!python_free(o)) return 125;
   Container c;
-  if (!create_container(o, r, c)) return 125;
+  if (!create_container(ctx, r, c)) return 125;
   if (!r.detach) return start_attached(ctx, c);
   if (!start_background(o, c)) return 125;
   o.printf("%s\r\n", c.id.c_str());
@@ -1184,7 +1284,7 @@ int cmd_build(Context& ctx, int argc, char** argv) {
     return 2;
   }
   std::string name, tag, err;
-  if (!df::parse_image_ref(D(tag_arg), name, tag, err)) {
+  if (!parse_name(tag_arg, name, tag, err)) {
     o.printf("docker build: %s\r\n", err.c_str());
     return 1;
   }
@@ -1254,7 +1354,7 @@ int cmd_build(Context& ctx, int argc, char** argv) {
       std::string bname, btag;
       if (s.args[0] == "scratch") {
         im.cmd.clear();
-      } else if (!df::parse_image_ref(s.args[0], bname, btag, err)) {
+      } else if (!parse_name(S(s.args[0]), bname, btag, err)) {
         o.printf("Error: %s\r\n", err.c_str());
         ok = false;
         break;
@@ -1263,10 +1363,12 @@ int cmd_build(Context& ctx, int argc, char** argv) {
         if (bname == "micropython" || bname == "pypy") bname = "python";
         Image base;
         bool found = load_image(S(df::image_ref(bname, btag)), base);
-        if (!found && bname == "python") found = ensure_image(o, "python", base);
+        if (!found && bname == "python") found = ensure_image(ctx, "python", base);
+        // Other images come from Docker Hub (WebAssembly ones; Linux ones are refused there).
+        if (!found && bname != "python") found = ensure_image(ctx, S(df::image_ref(bname, btag)), base);
         if (!found) {
-          o.printf("Error: base image %s not found. Use FROM python, FROM scratch or one of\r\n"
-                   "your own images (docker images).\r\n",
+          o.printf("Error: base image %s not available. Use FROM python, FROM scratch, one of\r\n"
+                   "your own images (docker images) or a WebAssembly image from Docker Hub.\r\n",
                    s.args[0].c_str());
           ok = false;
           break;
@@ -1306,7 +1408,7 @@ int cmd_build(Context& ctx, int argc, char** argv) {
               "      Put the files the program needs in the build folder and COPY them.\r\n");
       continue;
     } else if (op == "EXPOSE") {
-      o.print(" ---> Ignored: Python in a container has no network sockets.\r\n");
+      o.print(" ---> Ignored: programs in a container have no network sockets.\r\n");
       continue;
     } else if (op == "LABEL" || op == "ARG" || op == "USER" || op == "VOLUME" || op == "MAINTAINER" ||
                op == "STOPSIGNAL" || op == "HEALTHCHECK" || op == "SHELL" || op == "ONBUILD") {
@@ -1324,13 +1426,12 @@ int cmd_build(Context& ctx, int argc, char** argv) {
     ok = false;
   }
   if (ok) {  // check the command now rather than at docker run
-    std::vector<std::string> cmd, args;
-    for (auto& a : im.entrypoint) cmd.push_back(D(a));
-    for (auto& a : im.cmd) cmd.push_back(D(a));
+    std::vector<String> cmd = im.entrypoint;
+    for (auto& a : im.cmd) cmd.push_back(a);
     if (cmd.empty()) {
-      o.print("Error: the image has no command: add CMD [\"python\", \"app.py\"]\r\n");
+      o.print("Error: the image has no command: add CMD [\"python\", \"app.py\"] (or [\"/app.wasm\"])\r\n");
       ok = false;
-    } else if (!df::python_args(cmd, args, err)) {
+    } else if (!check_command(cmd, err)) {
       o.printf("Error: %s\r\n", err.c_str());
       ok = false;
     }
@@ -1441,12 +1542,14 @@ int cmd_info(Context& ctx) {
     if (is_running(c)) running++;
   o.printf("Client: MiniLinux docker %s\r\n\r\nServer:\r\n"
            " Containers: %u\r\n  Running: %d\r\n  Stopped: %u\r\n Images: %u\r\n"
-           " Runtime: MicroPython 1.29 (one container at a time)\r\n"
+           " Runtimes: MicroPython 1.29, WebAssembly (WAMR 2.4.1 interpreter, WASI preview 1)\r\n"
+           "  one container at a time; WebAssembly memory free: %u KB%s\r\n"
            " Isolation: own folder as /, own environment and log (no kernel namespaces)\r\n"
            " Operating System: MiniLinux on %s\r\n Docker Root Dir: /var/lib/docker\r\n"
            " Storage free: %u KB\r\n Memory free: %u KB\r\n",
            kVersion, (unsigned)containers.size(), running, (unsigned)(containers.size() - running),
-           (unsigned)images.size(), hal::chip_model(), (unsigned)(fs_free() / 1024),
+           (unsigned)images.size(), (unsigned)(wasm_memory_available() / 1024),
+           wasm_board_has_psram() ? " (PSRAM)" : "", hal::chip_model(), (unsigned)(fs_free() / 1024),
            (unsigned)(hal::heap_free() / 1024));
   return 0;
 }

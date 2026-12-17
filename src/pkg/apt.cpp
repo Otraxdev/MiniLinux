@@ -34,7 +34,7 @@ static const Command kNmap[] = {{"nmap", "scan a host for open TCP ports", cmd_n
 static const Command kNetTools[] = {{"arp", "show the ARP cache (IP <-> MAC)", cmd_arp},
                                      {"netstat", "show connections and interfaces", cmd_netstat}};
 static const Command kHttpd[] = {{"httpd", "host a website from a folder", cmd_httpd}};
-static const Command kDocker[] = {{"docker", "run Python apps in containers", cmd_docker}};
+static const Command kDocker[] = {{"docker", "run Python and WebAssembly apps in containers", cmd_docker}};
 static const Command kNetwatch[] = {{"netwatch", "watch your network (bettercap-style)", cmd_netwatch}};
 // vim and vim-colors provide the same commands; vim-colors switches the colours on.
 static const Command kVim[] = {{"vim", "vim-style modal text editor", cmd_vim},
@@ -51,12 +51,13 @@ static const Package kPackages[] = {
      "Downloads a URL and prints it, or saves it with -o FILE.\nHTTPS certificates are "
      "checked against the built-in list of trusted authorities.",
      CMDS(kCurl)},
-    {"docker", "1.0", "admin", "Run Python apps in containers (Docker-style)",
+    {"docker", "1.1", "admin", "Run Python and WebAssembly apps in containers (Docker-style)",
      "MiniLinux's own small Docker: not the real one, which needs the Linux kernel.\n"
-     "Containers run MicroPython programs, each in a folder of its own that it sees as\n"
-     "/, with its own variables (-e) and log. docker run hello-world, docker run -it\n"
-     "python, docker build -t app ., docker run -d app, docker ps, logs, stop, rm.\n"
-     "One container runs at a time: the board has memory for one Python.",
+     "Containers run MicroPython or WebAssembly programs, each in a folder of its own\n"
+     "that it sees as /, with its own variables (-e) and log. docker run hello-world,\n"
+     "docker run -it python, docker build -t app ., docker run -d app, ps, logs, stop.\n"
+     "docker pull gets WebAssembly (wasi/wasm) images from Docker Hub; big ones need an\n"
+     "ESP32-S3 with PSRAM. One container runs at a time.",
      CMDS(kDocker)},
     {"fastfetch", "1.0", "utils", "System information with a logo",
      "Shows the board, chip, memory, storage, network and more next to a logo.", CMDS(kFastfetch)},

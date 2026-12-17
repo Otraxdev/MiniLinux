@@ -1,7 +1,7 @@
 #pragma once
-// Running MicroPython for other programs (docker): attached to a terminal or in the
-// background, optionally inside a sandbox where "/" is a folder of its own.
-// There is one interpreter: while anything runs Python, nothing else can.
+// Running MicroPython (or a WebAssembly module, wasm.cpp) for other programs (docker):
+// attached to a terminal or in the background, optionally inside a sandbox where "/" is a
+// folder of its own. One program at a time: while anything runs, nothing else can.
 #include <Arduino.h>
 
 #include <vector>
@@ -28,12 +28,18 @@ struct Job {
   String log_path;           // also write all output here (real path); empty = no log
   size_t max_heap = 64 * 1024;
   String owner;              // who runs it, for "busy" messages (container name)
+  // WebAssembly instead of Python: the module's real path, and the program's variables
+  // (KEY=VALUE). args[0] is then the program name.
+  String wasm;
+  std::vector<String> env;
 };
 
 // True while Python runs anywhere (an attached program or a background job).
 bool busy();
 // Who uses Python now: "" for the plain python command, else the job's owner.
 const String& busy_owner();
+// True while the running program has a terminal (run_attached), false in the background.
+bool attached();
 
 // Runs a job on the session's terminal and waits for it. Returns the exit status
 // (130 after Ctrl-C), or -1 with *err when it could not start.

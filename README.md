@@ -29,7 +29,7 @@ browser, Python, network tools and games.
 - 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
 - 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
-- 🐳 **`docker`**: run Python apps in containers, in the background, with `docker build`, `ps`, `logs`, `stop`
+- 🐳 **`docker`**: run Python apps and WebAssembly images from Docker Hub in containers, in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
 - 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
@@ -131,7 +131,7 @@ the last one it accepted. A hacked website or GitHub account can't push code to 
 | `nmap` | `nmap [-p PORTS] HOST` | scan a host on **your own** network for open ports |
 | `net-tools` | `arp`, `netstat` | ARP table and connections |
 | `httpd` | `httpd [DIR]`, `httpd stop` | host a website (a folder of files) to devices on your Wi-Fi |
-| `docker` | `docker run hello-world`, `docker build`, `docker ps`... | run Python apps in containers ([below](#containers-docker)) |
+| `docker` | `docker run hello-world`, `docker build`, `docker ps`... | run Python apps and WebAssembly images in containers ([below](#containers-docker)) |
 | `netwatch` | `netwatch` → `net.probe`, `net.show`, `net.watch` | watch **your own** network: list devices, warn on ARP spoofing. No spoofing or sniffing. |
 | `cowsay`, `sl`, `cmatrix`, `snake` | | for fun |
 
@@ -171,9 +171,9 @@ searches the web, Left goes back, `q` quits. `lynx -dump URL > page.txt` saves a
 ### Containers (`docker`)
 
 `apt install docker` adds MiniLinux's own small Docker. It is **not the real Docker**, which needs
-the Linux kernel and hundreds of MB of RAM. Here a container runs a **Python program** in a
-folder of its own that it sees as `/`, with its own environment variables and log, attached to
-your terminal or in the background.
+the Linux kernel and hundreds of MB of RAM. Here a container runs a **Python program** or a
+**WebAssembly (`.wasm`) program** in a folder of its own that it sees as `/`, with its own
+environment variables and log, attached to your terminal or in the background.
 
 ```
 docker run hello-world             # the built-in test image
@@ -225,12 +225,38 @@ docker rm blinker
 Also: `start [-a]`, `restart`, `rm [-f]`, `logs [--tail N]`, `rmi`, `pull`,
 `container prune`, `image prune`, `info`, `version`.
 
-**Limits:** one container runs at a time, because the board has memory for one Python. While a
+**WebAssembly images from Docker Hub.** `docker pull` and `docker run` download images built
+for the `wasi/wasm` platform from Docker Hub, the kind that `docker buildx --platform wasi/wasm`
+makes for Rust, C, Go (TinyGo) and other languages:
+
+```
+docker run secondstate/rust-example-hello
+docker run wasmedge/example-wasi hello there    # arguments go to the program
+```
+
+- They run in [WAMR](https://github.com/bytecodealliance/wasm-micro-runtime)'s interpreter with
+  MiniLinux's own WASI layer: output, keyboard input, files inside the container (and `-v`
+  folders), the clock, random numbers, `-e` variables and arguments. No network sockets.
+- Layers are unpacked while they download and checked against their sha256 digest. Debug
+  information is removed from `.wasm` files, which often makes them 20 times smaller.
+- **Memory:** most Docker Hub programs ask for 1 MB or more of memory at start. That needs an
+  **ESP32-S3 with PSRAM** (build env `esp32-s3-psram`). A board without PSRAM (C6, C3, classic
+  ESP32) runs programs built for small memory, about 100 KB, e.g. made with
+  `-C link-arg=--initial-memory=65536` (Rust) or `-Wl,--initial-memory=65536` (C, wasi-sdk);
+  `docker pull` and `run` say when an image is too big for the board.
+- **Linux images** (`nginx`, `ubuntu`, `python:3.12`...) are refused with a message: an ESP32
+  can't run Linux programs, which are built for another processor and need the Linux kernel.
+- Your own: `FROM scratch`, `COPY app.wasm /`, `CMD ["/app.wasm"]`, then `docker build`. A
+  WebAssembly image from Docker Hub also works as a base (`FROM user/app`).
+- Only public Docker Hub images (no login, no other registries), WASI preview 1 (`wasm32-wasip1`,
+  not components), no threads.
+
+**Limits:** one container runs at a time, because the board has memory for one program. While a
 container runs in the background, `python` and the Python packages (`grep`, `head`...) say
 they are busy: `docker stop` it first. Dockerfiles support `FROM python`, `FROM scratch` or one of
 your images, plus `COPY`/`ADD`, `WORKDIR`, `ENV`, `CMD` and `ENTRYPOINT`; `RUN` is skipped (there
-is no shell inside images). There is no registry (`pull` knows only the built-in `hello-world`
-and `python`) and no `-p`, because MicroPython here has no network sockets. A container keeps its
+is no shell inside images). There is no `-p`, because programs in containers have no network
+sockets. A container keeps its
 files apart from the rest of the board, but it is not a security sandbox: only run code you trust.
 
 ## Boards
@@ -239,6 +265,7 @@ files apart from the rest of the board, but it is not a security sandbox: only r
 |---|---|---|
 | ESP32-C6 DevKit | ✅ tested on hardware | `esp32-c6` |
 | ESP32 (classic) | 🟡 builds, not tested on hardware yet | `esp32` |
+| ESP32-S3 N8R8 (8 MB PSRAM) | 🟡 builds, not tested on hardware yet; runs Docker Hub WebAssembly images | `esp32-s3-psram` |
 | ESP32-C3 / S2 / S3 | ⚪ configured, not built or tested yet | `esp32-c3`, `esp32-s2`, `esp32-s3` |
 | ESP8266 | ⚪ planned (telnet, reduced command set) | `esp8266` |
 
@@ -260,6 +287,9 @@ python -m platformio device monitor -e esp32-c6
 - Python lives in `lib/micropython`, generated from MicroPython's source by
   [scripts/gen_micropython.py](scripts/gen_micropython.py). You only need that script if you
   change the Python configuration.
+- WebAssembly lives in `lib/wamr`, the classic interpreter of WAMR 2.4.1 generated by
+  [scripts/gen_wamr.py](scripts/gen_wamr.py). You only need it to change WAMR's version or
+  options; its usage is at the top of the script.
 
 ## Publishing packages
 
@@ -272,7 +302,8 @@ For the maintainer (needs the signing key):
    command = <name> main.py
    ```
 2. Test it: `python -m unittest scripts/test_packages.py`
-   (`python -m unittest scripts/test_docker.py` tests docker's Dockerfile reader with g++)
+   (`python -m unittest scripts/test_docker.py` tests docker's Dockerfile reader and its Docker
+   Hub code with g++)
 3. Sign and build the website files: `python scripts/pkg_publish.py` (asks for the key's
    passphrase), then commit and push `docs/packages/`.
 
@@ -289,6 +320,8 @@ and **never forward the board's port 22 to the internet**. Details and how to re
 ## Credits and license
 
 MiniLinux is MIT-licensed ([LICENSE](LICENSE)). It builds on
-[MicroPython](https://micropython.org) (MIT), [LibSSH-ESP32](https://github.com/ewpa/LibSSH-ESP32)
+[MicroPython](https://micropython.org) (MIT),
+[WAMR](https://github.com/bytecodealliance/wasm-micro-runtime) (Apache-2.0 WITH LLVM-exception,
+[lib/wamr/LICENSE](lib/wamr/LICENSE)), [LibSSH-ESP32](https://github.com/ewpa/LibSSH-ESP32)
 (libssh, LGPL-2.1) and [Arduino-ESP32](https://github.com/espressif/arduino-esp32) /
 ESP-IDF. All commands, games and the text browser are original implementations.

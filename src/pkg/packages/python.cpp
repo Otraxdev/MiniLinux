@@ -22,6 +22,7 @@
 #include "genhdr/mpversion.h"
 #include "port/mlpy.h"
 #include "pyrun.h"
+#include "wasm.h"
 
 namespace {
 
@@ -65,6 +66,16 @@ volatile bool g_bg_running = false;
 int g_bg_last_status = -1;
 String g_bg_last_owner;
 
+// WebAssembly job (wasm.cpp): set by the shell's task before the engine task starts.
+String g_wasm;
+std::vector<String> g_wasm_env;
+constexpr size_t kWasmStack = 20 * 1024;  // the interpreter's own frames live in its heap
+
+int run_engine(void* heap, size_t heap_size, int argc, char** argv, const char* cwd) {
+  if (g_wasm.length()) return wasm_run_job(g_wasm, argc, argv, g_wasm_env);
+  return mlpy_run(heap, heap_size, kStack - kStackMargin, argc, argv, cwd);
+}
+
 struct Job {
   void* heap;
   size_t heap_size;
@@ -77,8 +88,7 @@ struct Job {
 
 void python_task(void* arg) {
   Job* job = static_cast<Job*>(arg);
-  job->status = mlpy_run(job->heap, job->heap_size, kStack - kStackMargin, job->argc, job->argv,
-                         job->cwd);
+  job->status = run_engine(job->heap, job->heap_size, job->argc, job->argv, job->cwd);
   xTaskNotifyGive(job->waiter);
   vTaskDelete(nullptr);
 }
@@ -147,6 +157,8 @@ void begin_job(const pyrun::Job& job, Context* ctx) {
   g_ctx = ctx;
   g_stop = false;
   g_sandbox = job.sandbox;
+  g_wasm = job.wasm;
+  g_wasm_env = job.env;
   open_log(job.log_path);
 }
 
@@ -161,8 +173,8 @@ void end_job() {
 }
 
 void background_task(void*) {
-  int status = mlpy_run(g_bg.heap, g_bg.heap_size, kStack - kStackMargin, (int)g_bg.args.size(),
-                        g_bg.argv.data(), g_bg.cwd.c_str());
+  int status = run_engine(g_bg.heap, g_bg.heap_size, (int)g_bg.args.size(), g_bg.argv.data(),
+                          g_bg.cwd.c_str());
   if (g_stop) status = 137;  // stopped by docker stop, as Docker reports a killed container
   free(g_bg.heap);
   g_bg.heap = nullptr;
@@ -352,6 +364,7 @@ namespace pyrun {
 
 bool busy() { return g_busy; }
 const String& busy_owner() { return g_owner; }
+bool attached() { return g_ctx != nullptr; }
 
 static bool check_free(String* err) {
   if (!g_busy) return true;
@@ -365,9 +378,9 @@ static bool check_free(String* err) {
 
 int run_attached(Context& ctx, const Job& job, String* err) {
   if (!check_free(err)) return -1;
-  size_t heap_size;
-  void* heap = alloc_heap(job.max_heap, &heap_size);
-  if (!heap) {
+  size_t heap_size = 0;
+  void* heap = job.wasm.length() ? nullptr : alloc_heap(job.max_heap, &heap_size);
+  if (!heap && !job.wasm.length()) {
     *err = "not enough free memory to start (close other programs?)";
     return -1;
   }
@@ -379,7 +392,8 @@ int run_attached(Context& ctx, const Job& job, String* err) {
             xTaskGetCurrentTaskHandle()};
   begin_job(job, &ctx);
   TaskHandle_t task = nullptr;
-  if (xTaskCreatePinnedToCore(python_task, "python", kStack, &run, uxTaskPriorityGet(nullptr),
+  if (xTaskCreatePinnedToCore(python_task, job.wasm.length() ? "wasm" : "python",
+                              job.wasm.length() ? kWasmStack : kStack, &run, uxTaskPriorityGet(nullptr),
                               &task, xPortGetCoreID()) != pdPASS) {
     end_job();
     free(heap);
@@ -399,8 +413,8 @@ bool start_background(const Job& job, String* err) {
     return false;
   }
   g_bg = Background();
-  g_bg.heap = alloc_heap(job.max_heap, &g_bg.heap_size);
-  if (!g_bg.heap) {
+  if (!job.wasm.length()) g_bg.heap = alloc_heap(job.max_heap, &g_bg.heap_size);
+  if (!g_bg.heap && !job.wasm.length()) {
     *err = "not enough free memory to start (close other programs?)";
     return false;
   }
@@ -413,7 +427,8 @@ bool start_background(const Job& job, String* err) {
   begin_job(job, nullptr);
   g_bg_running = true;
   // Same priority as the shell: the two share the CPU.
-  if (xTaskCreatePinnedToCore(background_task, "docker", kStack, nullptr, uxTaskPriorityGet(nullptr),
+  if (xTaskCreatePinnedToCore(background_task, "docker", job.wasm.length() ? kWasmStack : kStack, nullptr,
+                              uxTaskPriorityGet(nullptr),
                               nullptr, xPortGetCoreID()) != pdPASS) {
     g_bg_running = false;
     end_job();

@@ -55,4 +55,8 @@ bool parse_size(const std::string& s, uint32_t& bytes);
 // or false with err when it is not a Python command.
 bool python_args(const std::vector<std::string>& cmd, std::vector<std::string>& args, std::string& err);
 
+// A WebAssembly program: ["/app.wasm", ARGS...], also after a runtime's name
+// ("wasmtime app.wasm", "wasmedge run app.wasm"). Returns the .wasm path and its args.
+bool wasm_args(const std::vector<std::string>& cmd, std::vector<std::string>& args);
+
 }  // namespace dockerfile

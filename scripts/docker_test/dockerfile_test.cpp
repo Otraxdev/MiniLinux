@@ -97,6 +97,12 @@ int main() {
   CHECK(python_args(V{"python", "-u", "app.py", "x"}, a, err) && (a == V{"app.py", "x"}));
   CHECK(python_args(V{"/usr/local/bin/python3", "/app/main.py"}, a, err) && (a == V{"/app/main.py"}));
   CHECK(python_args(V{"python3"}, a, err) && a.empty());
+  CHECK(wasm_args(V{"/hello.wasm"}, a) && (a == V{"/hello.wasm"}));
+  CHECK(wasm_args(V{"wasmedge", "run", "app.wasm", "-v"}, a) && (a == V{"app.wasm", "-v"}));
+  CHECK(wasm_args(V{"/usr/bin/wasmtime", "x.wasm"}, a) && (a == V{"x.wasm"}));
+  CHECK(!wasm_args(V{"python", "app.py"}, a));
+  CHECK(!wasm_args(V{"wasmtime"}, a));
+  CHECK(!wasm_args(V{".wasm"}, a));
   CHECK(python_args(V{}, a, err) && a.empty());
   CHECK(python_args(V{"python", "-c", "print(1)"}, a, err) && (a == V{"-c", "print(1)"}));
   CHECK(!python_args(V{"python", "-c"}, a, err));

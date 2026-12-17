@@ -345,7 +345,7 @@ bool python_args(const std::vector<std::string>& cmd, std::vector<std::string>& 
   if (slash != std::string::npos) prog = prog.substr(slash + 1);
   if (prog != "python" && prog != "python3" && prog != "micropython") {
     err = "'" + cmd[0] +
-          "': MiniLinux containers run Python programs only (e.g. CMD [\"python\", \"app.py\"])";
+          "': MiniLinux containers run Python or WebAssembly programs (e.g. CMD [\"python\", \"app.py\"] or CMD [\"/app.wasm\"])";
     return false;
   }
   size_t i = 1;
@@ -363,6 +363,25 @@ bool python_args(const std::vector<std::string>& cmd, std::vector<std::string>& 
     err = "python option '" + cmd[i] + "' is not supported";
     return false;
   }
+  args.assign(cmd.begin() + i, cmd.end());
+  return true;
+}
+
+bool wasm_args(const std::vector<std::string>& cmd, std::vector<std::string>& args) {
+  args.clear();
+  size_t i = 0;
+  if (i < cmd.size()) {
+    std::string prog = cmd[i];
+    size_t slash = prog.rfind('/');
+    if (slash != std::string::npos) prog = prog.substr(slash + 1);
+    if (prog == "wasmtime" || prog == "wasmedge" || prog == "wasmer" || prog == "iwasm") {
+      i++;
+      if (i < cmd.size() && cmd[i] == "run") i++;
+    }
+  }
+  if (i >= cmd.size()) return false;
+  const std::string& f = cmd[i];
+  if (f.size() < 6 || f.compare(f.size() - 5, 5, ".wasm") != 0) return false;
   args.assign(cmd.begin() + i, cmd.end());
   return true;
 }

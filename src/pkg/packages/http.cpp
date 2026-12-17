@@ -105,9 +105,10 @@ static bool is_redirect(int code) {
 }
 
 Result get(Context& ctx, const String& url, Print& sink, Progress progress, const char* agent,
-           bool https_only) {
+           bool https_only, const Headers* headers) {
   Result r;
   String cur = url;
+  const String first_host = host_of(url);
   if (WiFi.status() != WL_CONNECTED) {
     r.error = "no network connection";
     return r;
@@ -149,6 +150,9 @@ Result get(Context& ctx, const String& url, Print& sink, Progress progress, cons
       ok = client.begin(*plain, cur);
     }
 
+    // After begin(): it clears earlier headers.
+    if (ok && headers && host == first_host)
+      for (auto& h : *headers) client.addHeader(h.first, h.second);
     String next;
     if (!ok) {
       r.code = -1;
