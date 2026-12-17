@@ -1,5 +1,5 @@
 minilinux-packages 1
-serial 2
+serial 3
 package 2048
 version 1.0
 kind python
@@ -186,6 +186,11 @@ version 1.0
 kind builtin
 summary Interactive system monitor
 end
+package httpd
+version 1.0
+kind builtin
+summary Host a website from the board
+end
 package iputils-ping
 version 1.0
 kind builtin
@@ -205,6 +210,11 @@ package net-tools
 version 1.0
 kind builtin
 summary Classic network tools (arp, netstat)
+end
+package netwatch
+version 1.0
+kind builtin
+summary Watch your own network (bettercap-style)
 end
 package nmap
 version 1.0
