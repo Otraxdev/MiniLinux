@@ -28,7 +28,7 @@ browser, Python, network tools and games.
 - 🔐 **SSH login** with a random first password, forced password change, hashed passwords and login rate limits
 - 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
-- 📦 **`apt`** with installable packages: `nano`, `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `arp`, `netstat`, `cowsay`, `cmatrix`, `sl`, `snake`
+- 📦 **`apt`** with installable packages: `nano`, `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
 - 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
@@ -126,12 +126,15 @@ the last one it accepted. A hacked website or GitHub account can't push code to 
 | `python3` | `python`, `python FILE` | Python 3 (MicroPython) |
 | `nmap` | `nmap [-p PORTS] HOST` | scan a host on **your own** network for open ports |
 | `net-tools` | `arp`, `netstat` | ARP table and connections |
+| `httpd` | `httpd [DIR]`, `httpd stop` | host a website (a folder of files) to devices on your Wi-Fi |
+| `netwatch` | `netwatch` → `net.probe`, `net.show`, `net.watch` | watch **your own** network: list devices, warn on ARP spoofing. No spoofing or sniffing. |
 | `cowsay`, `sl`, `cmatrix`, `snake` | | for fun |
 
 **Online packages** (Python)
 
 | Package | What it does |
 |---|---|
+| `grep`, `coreutils` (head, tail, wc, sort, uniq, cut, seq, du), `sed`, `diffutils`, `findutils`, `less`, `jq`, `bc`, `xxd`, `ncal` (cal), `figlet` | the everyday Linux command-line tools |
 | `hangman`, `guess`, `tictactoe`, `minesweeper`, `2048` | games |
 | `calc` | calculator: `calc "(2+3)*4"` (never runs your text as code) |
 | `todo` | to-do list: `todo add buy milk`, `todo done 1` |
