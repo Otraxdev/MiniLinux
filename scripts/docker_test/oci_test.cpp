@@ -8,7 +8,9 @@
 #include <fstream>
 #include <sstream>
 
+#ifndef OCI_TEST_NO_GUNZIP  // gunzip needs miniz (the board has it in ROM)
 #include "../../src/pkg/packages/gunzip.h"
+#endif
 #include "../../src/pkg/packages/oci.h"
 
 using namespace oci;
@@ -29,6 +31,7 @@ static std::string slurp(const std::string& p) {
   return ss.str();
 }
 
+#ifndef OCI_TEST_NO_GUNZIP
 // Unpacks in odd-sized pieces, as from the network. Returns false on an error.
 static bool gunzip_all(const std::string& in, std::string& out) {
   Gunzip g;
@@ -50,12 +53,19 @@ static bool gunzip_all(const std::string& in, std::string& out) {
   return true;
 }
 
+#endif
+
 static int tar_mode(const char* tar, const char* outdir, bool gz) {
   std::string data = slurp(tar);
   if (gz) {
+#ifdef OCI_TEST_NO_GUNZIP
+    printf("built without gunzip\n");
+    return 1;
+#else
     std::string plain;
     if (!gunzip_all(data, plain)) return 1;
     data.swap(plain);
+#endif
   }
   TarReader t;
   WasmStripper* w = nullptr;
@@ -93,12 +103,14 @@ static int tar_mode(const char* tar, const char* outdir, bool gz) {
 int main(int argc, char** argv) {
   if (argc == 4 && std::string(argv[1]) == "tar") return tar_mode(argv[2], argv[3], false);
   if (argc == 4 && std::string(argv[1]) == "tgz") return tar_mode(argv[2], argv[3], true);
+#ifndef OCI_TEST_NO_GUNZIP
   if (argc == 4 && std::string(argv[1]) == "gunzip") {
     std::string out;
     if (!gunzip_all(slurp(argv[2]), out)) return 1;
     std::ofstream(argv[3], std::ios::binary) << out;
     return 0;
   }
+#endif
   std::string dir = argc > 1 ? argv[1] : "scripts/docker_test/fixtures";
   std::string err;
 
