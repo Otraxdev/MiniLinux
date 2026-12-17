@@ -304,7 +304,8 @@ int mlpy_run(void *heap, size_t heap_size, size_t stack_limit, int argc, char **
         mp_obj_t mount_args[2] = { vfs, MP_OBJ_NEW_QSTR(MP_QSTR__slash_) };
         mp_vfs_mount(2, mount_args, (mp_map_t *)&mp_const_empty_map);
         mp_vfs_chdir(mp_obj_new_str(cwd, strlen(cwd)));
-        mp_obj_list_append(mp_sys_path, MP_OBJ_NEW_QSTR(MP_QSTR__slash_lib));
+        // A plain string: the qstr generator names "/lib" _slash_lib and stores that text.
+        mp_obj_list_append(mp_sys_path, mp_obj_new_str("/lib", 4));
         nlr_pop();
     } else {
         mp_obj_print_exception(&mp_plat_print, MP_OBJ_FROM_PTR(nlr.ret_val));
