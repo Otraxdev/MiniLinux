@@ -1,7 +1,7 @@
 #pragma once
 
 #define MINILINUX_NAME     "MiniLinux"
-#define MINILINUX_VERSION  "0.2.1"
+#define MINILINUX_VERSION  "0.2.2"
 #define MINILINUX_HOSTNAME "minilinux"
 #define MINILINUX_USER     "root"
 #define MINILINUX_SHELL    "mlsh"
