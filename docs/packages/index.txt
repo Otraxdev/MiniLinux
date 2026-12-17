@@ -1,5 +1,5 @@
 minilinux-packages 1
-serial 3
+serial 4
 package 2048
 version 1.0
 kind python
@@ -240,6 +240,16 @@ package tree
 version 1.0
 kind builtin
 summary List folders as a tree
+end
+package vim
+version 1.0
+kind builtin
+summary Vim-style modal text editor (big files)
+end
+package vim-colors
+version 1.0
+kind builtin
+summary vim with code colours (syntax highlighting)
 end
 package wget
 version 1.0
