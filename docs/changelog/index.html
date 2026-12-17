@@ -35,7 +35,22 @@
      <a href="https://github.com/Otraxdev/MiniLinux">Source code</a></p>
 
   <div class="card">
-    <h2>0.2.4 <span class="tag">latest</span> <span class="date">17 Dec 2026</span></h2>
+    <h2>0.2.5 <span class="tag">latest</span> <span class="date">18 Dec 2026</span></h2>
+    <ul>
+      <li><b>Web servers in containers.</b> <code>docker run -d -p 8080:80 hello-web</code> starts
+          a small web server for the files in <code>/www</code>; open
+          <code>http://&lt;board&gt;:8080</code>. <code>-p BOARD:CONTAINER</code> publishes any
+          port (shown in <code>docker ps</code>); port 22 stays reserved for SSH.</li>
+      <li><b>Python sockets.</b> Python programs get a <code>socket</code> module (TCP over IPv4:
+          servers and clients). Ctrl-C, <code>docker stop</code> and SSH keep working while a
+          program waits, and ports are freed when it ends.</li>
+      <li><b>Fix: Python modules in <code>/lib</code>.</b> <code>import mymodule</code> now finds
+          <code>/lib/mymodule.py</code>; before, <code>/lib</code> was never searched.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>0.2.4 <span class="date">17 Dec 2026</span></h2>
     <ul>
       <li><b>docker.</b> <code>apt install docker</code> adds MiniLinux's own small Docker (not the
           real one, which needs the Linux kernel). Containers run MicroPython or WebAssembly
