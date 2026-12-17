@@ -90,6 +90,7 @@ apt install nano htop    install packages      neofetch               system inf
 nano notes.txt           edit a file           htop                   live CPU and memory
 lynx text.npr.org        browse the web        python                 Python 3 prompt
 wget URL                 download a file       snake                  play snake
+reboot now               restart the board     shutdown / halt        power off (sleep till RESET)
 ```
 
 ### Packages (`apt`)
