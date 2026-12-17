@@ -16,6 +16,7 @@ int chip_revision();
 const char* sdk_version();
 uint64_t uptime_ms();       // does not wrap after 49 days like millis()
 [[noreturn]] void restart();
+[[noreturn]] void halt();  // deep sleep until the RESET button (closest to "off")
 
 // GPIO of the board's BOOT/FLASH button (active low).
 int boot_button_pin();

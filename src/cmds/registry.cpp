@@ -19,6 +19,7 @@ int cmd_free(Context&, int, char**);
 int cmd_hostname(Context&, int, char**);
 int cmd_whoami(Context&, int, char**);
 int cmd_reboot(Context&, int, char**);
+int cmd_shutdown(Context&, int, char**);
 // net.cpp
 int cmd_ifconfig(Context&, int, char**);
 int cmd_wifi(Context&, int, char**);
@@ -60,6 +61,7 @@ static const Command kCommands[] = {
     {"exit", "log out of the shell", cmd_exit},
     {"false", "do nothing, unsuccessfully", cmd_false},
     {"free", "show memory usage", cmd_free},
+    {"halt", "stop the board (deep sleep until RESET)", cmd_shutdown},
     {"help", "list available commands", cmd_help},
     {"history", "show command history", cmd_history},
     {"hostname", "show the system name", cmd_hostname},
@@ -69,10 +71,12 @@ static const Command kCommands[] = {
     {"mv", "move or rename files and folders", cmd_mv},
     {"neofetch", "show system info with a logo", cmd_neofetch},
     {"passwd", "change the root password", cmd_passwd},
+    {"poweroff", "stop the board (deep sleep until RESET)", cmd_shutdown},
     {"pwd", "print the current folder", cmd_pwd},
-    {"reboot", "restart the board", cmd_reboot},
+    {"reboot", "restart the board (reboot now)", cmd_reboot},
     {"rm", "remove files (-r folders, -f no errors)", cmd_rm},
     {"rmdir", "remove empty folders", cmd_rmdir},
+    {"shutdown", "stop the board (-r reboots instead)", cmd_shutdown},
     {"touch", "create empty files", cmd_touch},
     {"true", "do nothing, successfully", cmd_true},
     {"uname", "print system information (-a -s -n -r -m)", cmd_uname},

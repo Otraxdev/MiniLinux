@@ -83,9 +83,44 @@ int cmd_whoami(Context& ctx, int, char**) {
   return 0;
 }
 
-int cmd_reboot(Context& ctx, int, char**) {
+int cmd_reboot(Context& ctx, int argc, char** argv) {
+  // Accept `reboot`, `reboot now`, `reboot -f` and the like; they all reboot.
+  for (int i = 1; i < argc; i++) {
+    if (strcmp(argv[i], "now") && strcmp(argv[i], "-f") && strcmp(argv[i], "-r")) {
+      ctx.out.print("usage: reboot [now]   restart the board\r\n");
+      return 2;
+    }
+  }
   ctx.out.print("Rebooting...\r\n");
   ctx.out.flush();
   delay(200);
   hal::restart();
+}
+
+// shutdown / halt / poweroff: stop the board. These boards have no software
+// power switch, so "off" means deep sleep until the RESET/EN button.
+int cmd_shutdown(Context& ctx, int argc, char** argv) {
+  Tty& o = ctx.out;
+  bool reboot = false;
+  for (int i = 1; i < argc; i++) {
+    const char* a = argv[i];
+    if (!strcmp(a, "-r")) reboot = true;       // shutdown -r now  = reboot
+    else if (!strcmp(a, "-h") || !strcmp(a, "-P") || !strcmp(a, "now") || !strcmp(a, "-f")) {
+      // halt / no-op flags
+    } else {
+      o.print("usage: shutdown [-r] [now]   stop the board (-r reboots instead)\r\n");
+      return 2;
+    }
+  }
+  if (reboot) {
+    o.print("Rebooting...\r\n");
+    o.flush();
+    delay(200);
+    hal::restart();
+  }
+  o.print("Stopping the board. It will sleep until you press the RESET (EN) button,\r\n"
+          "or unplug and replug it. Your files are saved.\r\n");
+  o.flush();
+  delay(300);
+  hal::halt();
 }

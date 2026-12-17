@@ -4,6 +4,7 @@
 #if defined(ESP32)
 #include <Preferences.h>
 #include <driver/gpio.h>
+#include <esp_sleep.h>
 #include <esp_timer.h>
 #endif
 
@@ -107,6 +108,20 @@ uint64_t uptime_ms() {
 
 void restart() {
   ESP.restart();
+  for (;;) {
+  }
+}
+
+void halt() {
+  // There is no software power switch on these boards: the closest to "off" is
+  // deep sleep, which stops the CPU and radio until the RESET/EN button is
+  // pressed (or power is removed and restored). We set no wake timer, so it
+  // stays asleep. Current drops to microamps.
+#if defined(ESP32)
+  esp_deep_sleep_start();
+#else
+  ESP.deepSleep(0);  // ESP8266: sleep until RST (needs GPIO16->RST wired)
+#endif
   for (;;) {
   }
 }
