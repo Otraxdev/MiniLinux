@@ -28,7 +28,7 @@ browser, Python, network tools and games.
 - 🔐 **SSH login** with a random first password, forced password change, hashed passwords and login rate limits
 - 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
-- 📦 **`apt`** with installable packages: `nano`, `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
+- 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
 - 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
@@ -118,6 +118,8 @@ the last one it accepted. A hacked website or GitHub account can't push code to 
 | Package | Command | What it does |
 |---|---|---|
 | `nano` | `nano FILE` | full-screen text editor (^O save, ^X exit, ^W search) |
+| `vim` | `vim FILE`, `vi FILE` | vim-style editor for bigger files (i, Esc, dd, yy, p, u, /, :wq, :help) |
+| `vim-colors` | `vim FILE` | the same vim with code colours (C/Arduino, Python, JS, HTML, CSS, JSON, shell...) |
 | `htop` | `htop` | live CPU, memory and task monitor |
 | `fastfetch` | `fastfetch` | system information with a logo |
 | `tree` | `tree [-a] [-L N]` | folders as a tree |

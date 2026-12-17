@@ -35,7 +35,21 @@
      <a href="https://github.com/Otraxdev/MiniLinux">Source code</a></p>
 
   <div class="card">
-    <h2>0.2.2 <span class="tag">latest</span> <span class="date">17 Dec 2026</span></h2>
+    <h2>0.2.3 <span class="tag">latest</span> <span class="date">17 Dec 2026</span></h2>
+    <ul>
+      <li><b>vim.</b> <code>apt install vim</code> adds a vim-style editor (MiniLinux's own, not
+          the real Vim): NORMAL and INSERT modes, <code>dd</code> <code>yy</code> <code>p</code>,
+          <code>u</code> undo, <code>/</code> search, <code>:%s/old/new/g</code>,
+          <code>:wq</code>. It keeps the whole file in one block of memory, so it opens much
+          bigger files than nano (a 143 KB file in testing). <code>:help</code> lists the keys.</li>
+      <li><b>vim-colors.</b> <code>apt install vim-colors</code> gives the same vim with code
+          colours for C/Arduino, Python, JavaScript, JSON, shell, HTML, CSS, config files and
+          Markdown. <code>:syntax off</code> / <code>:syntax on</code> toggle them.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>0.2.2 <span class="date">17 Dec 2026</span></h2>
     <ul>
       <li><b>Power commands.</b> <code>reboot now</code> restarts the board.
           <code>shutdown</code>, <code>halt</code> and <code>poweroff</code> stop it: the board
