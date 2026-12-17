@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniLinux changelog</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: #0b1220; color: #e2e8f0; }
+    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+    img.banner { width: 100%; border-radius: 16px; }
+    h1 { font-size: 28px; margin: 28px 0 4px; }
+    .sub { color: #94a3b8; margin: 0 0 8px; }
+    .card { background: #111a2b; border: 1px solid #1f2a3d; border-radius: 14px; padding: 18px 22px; margin: 20px 0; }
+    .card h2 { font-size: 20px; margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .tag { font-size: 13px; font-weight: 700; color: #052e16; background: #22c55e;
+           border-radius: 999px; padding: 2px 10px; }
+    .tag.old { color: #e2e8f0; background: #1f2a3d; }
+    .date { color: #94a3b8; font-size: 14px; font-weight: 400; }
+    ul { padding-left: 20px; margin: 12px 0 4px; } li { margin: 6px 0; }
+    code { background: #1e293b; padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+    a { color: #60a5fa; }
+    .muted { color: #94a3b8; font-size: 14px; }
+    .nav { margin: 4px 0 0; font-size: 15px; }
+  </style>
+</head>
+<body>
+<main>
+  <img class="banner" src="../banner.svg" alt="MiniLinux">
+  <h1>Changelog</h1>
+  <p class="sub">What's new in each version of MiniLinux. Newest first.</p>
+  <p class="nav"><a href="../flash/">Install or update</a> ·
+     <a href="https://github.com/Otraxdev/MiniLinux/releases">Downloads</a> ·
+     <a href="https://github.com/Otraxdev/MiniLinux">Source code</a></p>
+
+  <div class="card">
+    <h2>0.2.2 <span class="tag">latest</span> <span class="date">17 Dec 2026</span></h2>
+    <ul>
+      <li><b>Power commands.</b> <code>reboot now</code> restarts the board.
+          <code>shutdown</code>, <code>halt</code> and <code>poweroff</code> stop it: the board
+          deep-sleeps until you press the RESET button or unplug it. <code>shutdown -r now</code>
+          reboots instead. Your files are kept.</li>
+      <li>The on-board <code>/root/README.txt</code> now lists the power commands.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>0.2.1 <span class="date">17 Dec 2026</span></h2>
+    <ul>
+      <li><b>Host a website.</b> <code>httpd</code> serves a folder of files (default
+          <code>/root/www</code>) to any device on your Wi-Fi. Files only; a folder without
+          <code>index.html</code> shows a listing.</li>
+      <li><b>Watch your network.</b> <code>netwatch</code> is a bettercap-style monitor for your
+          own network: find devices, list them, and get a warning if the gateway's MAC address
+          changes. No spoofing, no sniffing.</li>
+      <li><b>More Linux tools</b> installable with <code>apt</code>: <code>grep</code>,
+          <code>sed</code>, <code>jq</code>, <code>bc</code>, <code>less</code>, <code>figlet</code>,
+          <code>cal</code>, <code>xxd</code>, and the coreutils (<code>head</code>, <code>tail</code>,
+          <code>wc</code>, <code>sort</code>, <code>uniq</code>, <code>cut</code>, <code>seq</code>,
+          <code>du</code>).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>0.1.0 <span class="tag old">first release</span> <span class="date">17 Dec 2026</span></h2>
+    <ul>
+      <li>A Debian-flavoured shell for ESP32 boards over SSH: a real filesystem that survives a
+          reboot, users and passwords, and the everyday commands
+          (<code>ls</code>, <code>cat</code>, <code>nano</code>, <code>top</code>, <code>df</code>,
+          <code>ping</code>, and more).</li>
+      <li><b>Signed packages.</b> <code>apt</code> installs only from the signed MiniLinux package
+          list, including <code>python3</code>, <code>htop</code>, <code>nmap</code>,
+          <code>curl</code>, <code>wget</code>, <code>lynx</code> and some games.</li>
+      <li>Wi-Fi setup over a captive portal, and a browser-based flasher so you don't need any
+          tools installed.</li>
+    </ul>
+  </div>
+
+  <p class="muted">Full notes and firmware downloads for every version are on the
+     <a href="https://github.com/Otraxdev/MiniLinux/releases">GitHub releases page</a>.</p>
+</main>
+</body>
+</html>
