@@ -115,8 +115,11 @@ class Packages(unittest.TestCase):
         self.assertTrue(len(out.strip()) > 10)
 
     def test_board_friendly_sources(self):
-        for pkg in os.listdir(PKGS):
-            src = read(os.path.join(PKGS, pkg, "main.py"))
+        files = [(pkg, f) for pkg in os.listdir(PKGS) for f in os.listdir(os.path.join(PKGS, pkg)) if f.endswith(".py")]
+        self.assertGreater(len(files), 10)
+        for pkg, fname in files:
+            pkg = pkg + "/" + fname
+            src = read(os.path.join(PKGS, pkg))
             self.assertLess(len(src.encode()), 8192, pkg)
             self.assertNotIn("eval(", src, pkg)
             self.assertNotIn("exec(", src, pkg)
