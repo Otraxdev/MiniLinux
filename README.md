@@ -29,6 +29,7 @@ browser, Python, network tools and games.
 - 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
 - 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
+- 🐳 **`docker`**: run Python apps in containers, in the background, with `docker build`, `ps`, `logs`, `stop`
 - 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
@@ -130,6 +131,7 @@ the last one it accepted. A hacked website or GitHub account can't push code to 
 | `nmap` | `nmap [-p PORTS] HOST` | scan a host on **your own** network for open ports |
 | `net-tools` | `arp`, `netstat` | ARP table and connections |
 | `httpd` | `httpd [DIR]`, `httpd stop` | host a website (a folder of files) to devices on your Wi-Fi |
+| `docker` | `docker run hello-world`, `docker build`, `docker ps`... | run Python apps in containers ([below](#containers-docker)) |
 | `netwatch` | `netwatch` → `net.probe`, `net.show`, `net.watch` | watch **your own** network: list devices, warn on ARP spoofing. No spoofing or sniffing. |
 | `cowsay`, `sl`, `cmatrix`, `snake` | | for fun |
 
@@ -165,6 +167,71 @@ No `pip` or big libraries; scripts get up to 64 KB of memory.
 
 `lynx` shows pages as text: type a link's number and Enter to follow it, `g` opens a URL, `s`
 searches the web, Left goes back, `q` quits. `lynx -dump URL > page.txt` saves a page as text.
+
+### Containers (`docker`)
+
+`apt install docker` adds MiniLinux's own small Docker. It is **not the real Docker**, which needs
+the Linux kernel and hundreds of MB of RAM. Here a container runs a **Python program** in a
+folder of its own that it sees as `/`, with its own environment variables and log, attached to
+your terminal or in the background.
+
+```
+docker run hello-world             # the built-in test image
+docker run -it python              # a >>> prompt inside a container
+docker ps -a                       # list containers
+docker images                      # list images
+```
+
+**Your own image:** put a program and a `Dockerfile` in a folder, e.g. `/root/blink`:
+
+```dockerfile
+FROM python
+WORKDIR /app
+COPY blink.py .
+ENV SPEED=0.5
+CMD ["python", "blink.py"]
+```
+
+```python
+# blink.py: blinks the RGB LED until the container is stopped
+import env, machine, time
+speed = float(env.get('SPEED', '1'))
+while True:
+    machine.led(0, 0, 40); time.sleep(speed)
+    machine.led(False);    time.sleep(speed)
+```
+
+```
+cd /root/blink
+docker build -t blink .
+docker run -d --name blinker -e SPEED=0.2 --restart always blink
+docker logs -f blinker             # Ctrl-C stops following, not the container
+docker stop blinker
+docker rm blinker
+```
+
+| Option | What it does |
+|---|---|
+| `-d` | run in the background (the shell stays free) |
+| `-it` | attached to the terminal (the default); Ctrl-C stops it |
+| `--name NAME` | name the container (otherwise a random one like `brave_turing`) |
+| `-e KEY=VALUE` | a variable; the program reads it with `import env; env.get('KEY')` |
+| `-v /root/data:/data` | share a board folder with the container |
+| `-w /dir` | the folder the program starts in |
+| `--rm` | remove the container when it ends |
+| `--restart always` | start it again when the board boots |
+| `-m 32k` | Python memory for the container (16k to 64k) |
+
+Also: `start [-a]`, `restart`, `rm [-f]`, `logs [--tail N]`, `rmi`, `pull`,
+`container prune`, `image prune`, `info`, `version`.
+
+**Limits:** one container runs at a time, because the board has memory for one Python. While a
+container runs in the background, `python` and the Python packages (`grep`, `head`...) say
+they are busy: `docker stop` it first. Dockerfiles support `FROM python`, `FROM scratch` or one of
+your images, plus `COPY`/`ADD`, `WORKDIR`, `ENV`, `CMD` and `ENTRYPOINT`; `RUN` is skipped (there
+is no shell inside images). There is no registry (`pull` knows only the built-in `hello-world`
+and `python`) and no `-p`, because MicroPython here has no network sockets. A container keeps its
+files apart from the rest of the board, but it is not a security sandbox: only run code you trust.
 
 ## Boards
 
@@ -205,6 +272,7 @@ For the maintainer (needs the signing key):
    command = <name> main.py
    ```
 2. Test it: `python -m unittest scripts/test_packages.py`
+   (`python -m unittest scripts/test_docker.py` tests docker's Dockerfile reader with g++)
 3. Sign and build the website files: `python scripts/pkg_publish.py` (asks for the key's
    passphrase), then commit and push `docs/packages/`.
 
