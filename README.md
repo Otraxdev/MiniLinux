@@ -187,7 +187,6 @@ python -m platformio device monitor -e esp32-c6
 - Python lives in `lib/micropython`, generated from MicroPython's source by
   [scripts/gen_micropython.py](scripts/gen_micropython.py). You only need that script if you
   change the Python configuration.
-- Developer notes and architecture: [CLAUDE.md](CLAUDE.md).
 
 ## Publishing packages
 

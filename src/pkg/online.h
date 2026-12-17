@@ -1,6 +1,6 @@
 #pragma once
 // Online packages: the signed package list from the MiniLinux website, and the Python
-// packages installed from it. See docs/superpowers/specs/2026-12-17-online-packages-design.md.
+// packages installed from it. Security notes: SECURITY.md.
 #include <Arduino.h>
 
 #include "../shell/context.h"

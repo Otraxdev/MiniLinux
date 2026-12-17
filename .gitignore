@@ -22,3 +22,7 @@ secrets.h
 
 # Python caches
 __pycache__/
+
+# Private planning notes and assistant instructions (kept local, never published)
+CLAUDE.md
+docs/superpowers/
