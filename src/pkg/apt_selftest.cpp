@@ -7,6 +7,7 @@
 #include "../shell/session.h"
 #include "../vfs/vfs.h"
 #include "apt_keys.h"
+#include "index.h"
 #include "sshsig.h"
 
 static bool read_all(Context& ctx, const char* arg, String& out) {
@@ -30,7 +31,25 @@ int cmd_apttest(Context& ctx, int argc, char** argv) {
     o.printf(ok ? "OK\r\n" : "FAIL: %s\r\n", err.c_str());
     return ok ? 0 : 1;
   }
-  o.print("usage: apttest sig MSGFILE SIGFILE\r\n");
+  if (argc == 3 && !strcmp(argv[1], "index")) {
+    String text, err;
+    if (!read_all(ctx, argv[2], text)) {
+      o.print("cannot read file\r\n");
+      return 1;
+    }
+    pkg::Index idx;
+    if (!pkg::parse_index(text.c_str(), text.length(), idx, &err)) {
+      o.printf("REJECT: %s\r\n", err.c_str());
+      return 1;
+    }
+    o.printf("serial %u\r\n", (unsigned)idx.serial);
+    for (auto& p : idx.packages)
+      o.printf("pkg %s %s %s cmds=%u files=%u\r\n", p.name.c_str(), p.version.c_str(), p.kind.c_str(),
+               (unsigned)p.commands.size(), (unsigned)p.files.size());
+    if (err.length()) o.printf("notes: %s\r\n", err.c_str());
+    return 0;
+  }
+  o.print("usage: apttest sig MSGFILE SIGFILE | apttest index FILE\r\n");
   return 2;
 }
 #endif
