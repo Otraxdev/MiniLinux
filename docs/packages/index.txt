@@ -1,5 +1,5 @@
 minilinux-packages 1
-serial 4
+serial 5
 package 2048
 version 1.0
 kind python
@@ -175,6 +175,11 @@ package curl
 version 1.0
 kind builtin
 summary Fetch web pages and files (http, https)
+end
+package docker
+version 1.1
+kind builtin
+summary Run Python and WebAssembly apps in containers (Docker-style)
 end
 package fastfetch
 version 1.0
