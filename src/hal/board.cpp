@@ -40,6 +40,14 @@ uint32_t heap_total() {
 
 uint32_t heap_free() { return ESP.getFreeHeap(); }
 
+uint32_t heap_max_block() {
+#if defined(ESP32)
+  return ESP.getMaxAllocHeap();
+#else
+  return ESP.getMaxFreeBlockSize();
+#endif
+}
+
 uint32_t heap_min_free() {
 #if defined(ESP32)
   return ESP.getMinFreeHeap();

@@ -20,3 +20,4 @@ int cmd_lynx(Context&, int, char**);
 int cmd_python(Context&, int, char**);
 int cmd_httpd(Context&, int, char**);
 int cmd_netwatch(Context&, int, char**);
+int cmd_vim(Context&, int, char**);  // vim and vim-colors

@@ -10,6 +10,7 @@ uint32_t cpu_mhz();
 uint32_t heap_total();      // 0 when the chip can't report it
 uint32_t heap_free();
 uint32_t heap_min_free();   // lowest free heap since boot, 0 if unknown
+uint32_t heap_max_block();  // biggest single block malloc can hand out now
 uint32_t flash_size();
 int cpu_cores();
 int chip_revision();

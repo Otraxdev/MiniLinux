@@ -35,6 +35,9 @@ static const Command kNetTools[] = {{"arp", "show the ARP cache (IP <-> MAC)", c
                                      {"netstat", "show connections and interfaces", cmd_netstat}};
 static const Command kHttpd[] = {{"httpd", "host a website from a folder", cmd_httpd}};
 static const Command kNetwatch[] = {{"netwatch", "watch your network (bettercap-style)", cmd_netwatch}};
+// vim and vim-colors provide the same commands; vim-colors switches the colours on.
+static const Command kVim[] = {{"vim", "vim-style modal text editor", cmd_vim},
+                               {"vi", "vim-style modal text editor", cmd_vim}};
 
 #define CMDS(x) x, sizeof(x) / sizeof(x[0])
 
@@ -99,6 +102,17 @@ static const Package kPackages[] = {
      CMDS(kSnake)},
     {"tree", "1.0", "utils", "List folders as a tree",
      "Prints the folders and files below a path as an indented tree.", CMDS(kTree)},
+    {"vim", "1.0", "editors", "Vim-style modal text editor (big files)",
+     "MiniLinux's own vim-style editor, not the real Vim. It keeps the whole file in one\n"
+     "block of memory, so it opens files much bigger than nano can. NORMAL and INSERT\n"
+     "modes, hjkl, w b e, dd yy p, u undo, /search, :%s/old/new/g, :w :q :wq.\n"
+     "Inside vim, :help lists the keys. For code colours install vim-colors.",
+     CMDS(kVim)},
+    {"vim-colors", "1.0", "editors", "vim with code colours (syntax highlighting)",
+     "The vim editor with syntax colours switched on: C/C++/Arduino, Python,\n"
+     "JavaScript, JSON, shell, HTML/XML, CSS, config files and Markdown.\n"
+     "Same commands as vim; :syntax off and :syntax on toggle the colours.",
+     CMDS(kVim)},
     {"wget", "1.0", "web", "Download files from the web",
      "Saves a URL to a file in the current folder (or -O FILE).", CMDS(kWget)},
 };
