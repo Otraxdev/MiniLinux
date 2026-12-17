@@ -226,6 +226,7 @@ bool update(Context& ctx) {
     return false;
   }
   uint32_t old = stored_serial();
+  if (old < kMinSerial) old = kMinSerial;  // floor built into this firmware
   if (idx.serial < old) {
     o.printf("E: This package list (#%u) is older than the one already accepted (#%u).\r\n"
              "E: Not using it; keeping the old package list.\r\n",
@@ -234,6 +235,11 @@ bool update(Context& ctx) {
   }
   make_dirs("/var/lib/apt/lists");
   const char* ferr = nullptr;
+  // Remember the serial first: if this fails, nothing changes (no silent rollback window).
+  if (idx.serial != stored_serial() && !vfs::write_text(kSerial, String(idx.serial).c_str())) {
+    o.print("E: Could not save the package list serial (filesystem full?)\r\n");
+    return false;
+  }
   String tmp_list = String(kList) + ".new", tmp_sig = String(kSig) + ".new";
   if (!vfs::write_text(tmp_list, list.c_str()) || !vfs::write_text(tmp_sig, sig.c_str())) {
     o.print("E: Could not save the package list (filesystem full?)\r\n");
@@ -241,9 +247,10 @@ bool update(Context& ctx) {
   }
   vfs::remove_file(kList, &ferr);
   vfs::remove_file(kSig, &ferr);
-  vfs::rename(tmp_sig, kSig, &ferr);
-  vfs::rename(tmp_list, kList, &ferr);
-  vfs::write_text(kSerial, String(idx.serial).c_str());
+  if (!vfs::rename(tmp_sig, kSig, &ferr) | !vfs::rename(tmp_list, kList, &ferr)) {
+    o.print("E: Could not save the package list\r\n");
+    return false;
+  }
   o.printf("Signature OK. Package list #%u: %u packages.\r\n", (unsigned)idx.serial,
            (unsigned)idx.packages.size());
   if (err.length()) o.printf("W: %s\r\n", err.c_str());

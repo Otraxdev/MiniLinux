@@ -60,6 +60,21 @@ class PublishTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pp.read_packages(self.src)
 
+    def test_rejects_name_clash_with_builtin(self):
+        make_pkg(self.src, "lynx", {"main.py": b"x=1\n"})
+        with self.assertRaises(ValueError):
+            pp.build_index(pp.read_packages(self.src), [{"name": "lynx", "version": "1.0", "summary": "s"}], 1)
+
+    def test_rejects_rules_the_board_enforces(self):
+        for ini in ("version = 1 0\nsummary = s\ncommand = p main.py\n",       # space in version
+                    "version = 1\nsummary = %s\ncommand = p main.py\n" % ("x" * 101),
+                    "version = 1\nsummary = s\n" + "".join("command = c%d main.py\n" % i for i in range(9))):
+            src = tempfile.mkdtemp()
+            make_pkg(src, "p", {"main.py": b"x=1\n"}, ini)
+            with self.assertRaises(ValueError, msg=ini[:40]):
+                pp.read_packages(src)
+            shutil.rmtree(src)
+
     def test_serial_increments(self):
         self.assertEqual(pp.next_serial(self.out), 1)
         with open(os.path.join(self.out, "index.txt"), "w") as f:

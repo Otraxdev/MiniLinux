@@ -106,13 +106,14 @@ static void save() {
 void begin() {
   g_installed.clear();
   File f = vfs::open(kDb, "r");
-  if (!f) return;
-  while (f.available()) {
-    String line = f.readStringUntil('\n');
-    line.trim();
-    if (line.length() && find(line.c_str())) g_installed.push_back(line);
+  if (f) {  // no file yet: no built-in package installed (online ones are tracked apart)
+    while (f.available()) {
+      String line = f.readStringUntil('\n');
+      line.trim();
+      if (line.length() && find(line.c_str())) g_installed.push_back(line);
+    }
+    f.close();
   }
-  f.close();
   online::begin();
 }
 

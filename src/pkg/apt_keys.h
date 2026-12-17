@@ -19,4 +19,12 @@ static constexpr uint8_t kTrustedKeys[2][32] = {{0}, {0}};
 #endif
 static constexpr size_t kTrustedKeyCount = 2;
 
+// Lowest package-list serial this firmware accepts, even on a board that has never
+// fetched a list: raise it to the current list's serial when making a release, so a
+// freshly flashed board can't be handed an older signed list (replay of a fixed bug).
+#ifndef MINILINUX_APT_MIN_SERIAL
+#define MINILINUX_APT_MIN_SERIAL 1
+#endif
+static constexpr uint32_t kMinSerial = MINILINUX_APT_MIN_SERIAL;
+
 }  // namespace pkg

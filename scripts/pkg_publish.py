@@ -24,6 +24,9 @@ MAX_FILE = 65536
 MAX_INDEX = 32768
 NAME_RE = re.compile(r"^[a-z0-9-]{1,32}$")
 FILE_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
+VERSION_RE = re.compile(r"^[A-Za-z0-9_.+~-]{1,24}$")  # same rules as the board (src/pkg/index.cpp)
+MAX_SUMMARY = 100
+MAX_PARTS = 8
 DEFAULT_KEY = os.path.join(os.path.expanduser("~"), ".minilinux", "apt-signing-key")
 _WIN_KEYGEN = r"C:\Windows\System32\OpenSSH\ssh-keygen.exe"
 SSH_KEYGEN = _WIN_KEYGEN if os.path.exists(_WIN_KEYGEN) else "ssh-keygen"
@@ -93,6 +96,12 @@ def read_packages(src):
         for k in ("version", "summary"):
             if not meta.get(k) or "\n" in meta[k]:
                 raise ValueError("%s: missing %s" % (name, k))
+        if not VERSION_RE.match(meta["version"]):
+            raise ValueError("%s: bad version %r" % (name, meta["version"]))
+        if len(meta["summary"]) > MAX_SUMMARY:
+            raise ValueError("%s: summary longer than %d characters" % (name, MAX_SUMMARY))
+        if len(files) > MAX_PARTS or len(commands) > MAX_PARTS:
+            raise ValueError("%s: more than %d files or commands" % (name, MAX_PARTS))
         pkgs.append({"name": name, "version": meta["version"], "summary": meta["summary"],
                      "commands": commands, "files": files})
     return pkgs
@@ -110,6 +119,11 @@ def read_builtins(apt_cpp):
 
 
 def build_index(pkgs, builtins, serial):
+    # The board rejects a whole list with a duplicate package name.
+    builtin_names = {b["name"] for b in builtins}
+    for p in pkgs:
+        if p["name"] in builtin_names:
+            raise ValueError("%s: a built-in package already has this name" % p["name"])
     lines = ["minilinux-packages 1", "serial %d" % serial]
     for p in pkgs:
         lines += ["package " + p["name"], "version " + p["version"], "kind python", "summary " + p["summary"]]
