@@ -28,6 +28,24 @@ uint32_t mlpy_host_random(void);
 // ("/littlefs/root/x.py"), relative to Python's current folder `cwd`.
 void mlpy_host_path(const char* cwd, const char* in, char* out, size_t out_size);
 
+// socket module (port/modsocket.c): IPv4 TCP, done by src/pkg/packages/pysocket.cpp.
+// Handles are small numbers; errors are negative errno values. Nothing here waits:
+// calls that would block return -EAGAIN (connect: -EINPROGRESS), and
+// mlpy_host_sock_wait() waits up to ms for the socket to be readable (want_write = 0) or
+// writable: 1 ready, 0 not yet, -errno for a bad handle.
+int mlpy_host_sock_open(void);
+int mlpy_host_sock_bind(int h, const char* host, int port);  // host NULL = any address
+int mlpy_host_sock_listen(int h, int backlog);
+int mlpy_host_sock_accept(int h, char* ip, size_t ip_size, int* port);
+int mlpy_host_sock_connect(int h, const char* host, int port);
+int mlpy_host_sock_error(int h);  // after connect: 0 or -errno
+int mlpy_host_sock_send(int h, const void* buf, size_t n);
+int mlpy_host_sock_recv(int h, void* buf, size_t n);  // 0 = the other side closed
+int mlpy_host_sock_wait(int h, int want_write, int ms);
+void mlpy_host_sock_nodelay(int h, int on);
+void mlpy_host_sock_close(int h);
+int mlpy_host_resolve(const char* host, char* ip, size_t ip_size);  // 0 or -errno
+
 // machine module (port/modmachine.c). Functions returning const char* return
 // nullptr on success, else a message for ValueError.
 const char* mlpy_host_pin_unavailable(int pin, int output);

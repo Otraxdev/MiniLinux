@@ -15,6 +15,12 @@ struct Mount {
   String target;  // where Python sees it, e.g. /data (never "/")
 };
 
+// A published port (docker -p 8080:80): the program's port 80 is the board's 8080.
+struct Port {
+  uint16_t host;
+  uint16_t container;
+};
+
 // Python sees `root` as "/" (and the mounts on top of it). root empty = the whole filesystem.
 struct Sandbox {
   String root;
@@ -32,6 +38,7 @@ struct Job {
   // (KEY=VALUE). args[0] is then the program name.
   String wasm;
   std::vector<String> env;
+  std::vector<Port> ports;  // Python's sockets bind these ports on the board's instead
 };
 
 // True while Python runs anywhere (an attached program or a background job).

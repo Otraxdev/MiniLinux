@@ -23,7 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MP = os.path.join(ROOT, "third_party", "micropython")
 OUT = os.path.join(ROOT, "lib", "micropython")
 GEN = os.path.join(OUT, "genhdr")
-CC = "C:/pio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-gcc.exe"
+# The ESP32 toolchain's C compiler (only its preprocessor is used). MLPY_CC overrides it.
+CC = os.environ.get("MLPY_CC", "C:/pio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-gcc.exe")
 
 EXTMOD_C = [
     "modbinascii.c", "modheapq.c", "modjson.c", "modos.c", "modplatform.c",

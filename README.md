@@ -29,8 +29,8 @@ browser, Python, network tools and games.
 - 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
 - 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
-- 🐳 **`docker`**: run Python apps and WebAssembly images from Docker Hub in containers, in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
-- 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, and a `machine` module for pins, PWM, ADC and the RGB LED
+- 🐳 **`docker`**: run Python apps (web servers too, with `-p`) and WebAssembly images from Docker Hub in containers, in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
+- 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, TCP `socket`s, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
 
@@ -159,8 +159,8 @@ Making your own: see [Publishing packages](#publishing-packages).
 >>> open('hello.txt', 'w').write('hi from Python')
 ```
 
-Modules: `math`, `random`, `json`, `re`, `time`, `os`, `sys`, `collections`, `struct`, `machine`
-and more (`help('modules')`). Pins the board needs (flash, serial console, USB) are protected.
+Modules: `math`, `random`, `json`, `re`, `time`, `os`, `sys`, `collections`, `struct`, `machine`,
+`socket` (TCP over IPv4: servers and clients, no TLS) and more (`help('modules')`). Pins the board needs (flash, serial console, USB) are protected.
 No `pip` or big libraries; scripts get up to 64 KB of memory.
 
 ### Web browsing
@@ -178,6 +178,7 @@ environment variables and log, attached to your terminal or in the background.
 ```
 docker run hello-world             # the built-in test image
 docker run -it python              # a >>> prompt inside a container
+docker run -d -p 8080:80 hello-web # a web server: open http://minilinux.local:8080
 docker ps -a                       # list containers
 docker images                      # list images
 ```
@@ -217,6 +218,7 @@ docker rm blinker
 | `--name NAME` | name the container (otherwise a random one like `brave_turing`) |
 | `-e KEY=VALUE` | a variable; the program reads it with `import env; env.get('KEY')` |
 | `-v /root/data:/data` | share a board folder with the container |
+| `-p 8080:80` | publish a port: the program's port 80 answers on the board's port 8080 |
 | `-w /dir` | the folder the program starts in |
 | `--rm` | remove the container when it ends |
 | `--restart always` | start it again when the board boots |
@@ -224,6 +226,35 @@ docker rm blinker
 
 Also: `start [-a]`, `restart`, `rm [-f]`, `logs [--tail N]`, `rmi`, `pull`,
 `container prune`, `image prune`, `info`, `version`.
+
+**Web servers.** Python programs in containers have TCP sockets, so they can serve web pages
+and APIs. `-p BOARD:CONTAINER` publishes a port; without `-p` the program uses the board's
+ports directly (like Docker's `--network host`). The built-in `hello-web` image serves the
+files in its `/www`; give it your own:
+
+```
+mkdir /root/site                    # put index.html (and css, images...) in it
+docker run -d --name site -p 80:80 -v /root/site:/www --restart always hello-web
+docker logs -f site                 # one line per visit
+```
+
+Or write your own server (`FROM python`, `CMD ["python", "server.py"]`):
+
+```python
+import socket
+s = socket.socket()
+s.bind(('0.0.0.0', 80))
+s.listen(2)
+while True:
+    c, addr = s.accept()
+    while c.readline() not in (b'', b'\r\n'):   # skip the request
+        pass
+    c.sendall(b'HTTP/1.0 200 OK\r\nContent-Type: text/plain\r\n\r\nHello from a container!\n')
+    c.close()
+```
+
+One request is handled at a time and a program can have 8 sockets open. Port 22 is the
+board's SSH login and can't be published. Sockets are plain TCP: no HTTPS server.
 
 **WebAssembly images from Docker Hub.** `docker pull` and `docker run` download images built
 for the `wasi/wasm` platform from Docker Hub, the kind that `docker buildx --platform wasi/wasm`
@@ -236,7 +267,7 @@ docker run wasmedge/example-wasi hello there    # arguments go to the program
 
 - They run in [WAMR](https://github.com/bytecodealliance/wasm-micro-runtime)'s interpreter with
   MiniLinux's own WASI layer: output, keyboard input, files inside the container (and `-v`
-  folders), the clock, random numbers, `-e` variables and arguments. No network sockets.
+  folders), the clock, random numbers, `-e` variables and arguments. No network sockets yet.
 - Layers are unpacked while they download and checked against their sha256 digest. Debug
   information is removed from `.wasm` files, which often makes them 20 times smaller.
 - **Memory:** most Docker Hub programs ask for 1 MB or more of memory at start. That needs an
@@ -255,8 +286,8 @@ docker run wasmedge/example-wasi hello there    # arguments go to the program
 container runs in the background, `python` and the Python packages (`grep`, `head`...) say
 they are busy: `docker stop` it first. Dockerfiles support `FROM python`, `FROM scratch` or one of
 your images, plus `COPY`/`ADD`, `WORKDIR`, `ENV`, `CMD` and `ENTRYPOINT`; `RUN` is skipped (there
-is no shell inside images). There is no `-p`, because programs in containers have no network
-sockets. A container keeps its
+is no shell inside images). WebAssembly programs have no network sockets yet, so `-p` is for
+Python containers. A container keeps its
 files apart from the rest of the board, but it is not a security sandbox: only run code you trust.
 
 ## Boards

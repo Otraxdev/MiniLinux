@@ -66,6 +66,7 @@ struct Container {
   String workdir = "/";
   Env env;
   std::vector<pyrun::Mount> mounts;
+  std::vector<pyrun::Port> ports;  // -p
   bool restart_always = false;
   bool auto_remove = false;
   uint32_t memory = 0;  // 0 = default
@@ -200,6 +201,7 @@ bool save_container(const Container& c) {
   for (auto& a : c.cmd) t += "cmd " + esc(a) + "\n";
   for (auto& e : c.env) t += "env " + esc(e.first + "=" + e.second) + "\n";
   for (auto& m : c.mounts) t += "mount " + esc(m.source + ":" + m.target) + "\n";
+  for (auto& p : c.ports) t += "port " + String(p.host) + ":" + String(p.container) + "\n";
   return vfs::write_text(container_dir(c.name) + "/config", t.c_str());
 }
 
@@ -226,6 +228,10 @@ bool load_container(const String& name, Container& c) {
     } else if (k == "mount") {
       int colon = v.indexOf(':');
       if (colon > 0) c.mounts.push_back({v.substring(0, colon), v.substring(colon + 1)});
+    } else if (k == "port") {
+      int colon = v.indexOf(':');
+      if (colon > 0)
+        c.ports.push_back({(uint16_t)v.substring(0, colon).toInt(), (uint16_t)v.substring(colon + 1).toInt()});
     }
   });
   return c.name.length() > 0;
@@ -458,6 +464,7 @@ const char kHelloPy[] =
     "\n"
     "Next steps:\n"
     " docker run -it python              a Python prompt in a container\n"
+    " docker run -d -p 8080:80 hello-web  a web server: open http://<board>:8080\n"
     " docker ps -a                       list your containers\n"
     " docker build -t myapp .            build an image from a Dockerfile\n"
     " docker run -d --name app myapp     run it in the background\n"
@@ -466,6 +473,94 @@ const char kHelloPy[] =
     "Read more: help docker, or the MiniLinux README.\n"
     "''')\n";
 
+const char kWebServerPy[] =
+    "# hello-web: a small web server for the files in /www (index.html for a folder).\n"
+    "# docker run -d -p 8080:80 hello-web       then open http://<board>:8080\n"
+    "# docker run -d -p 80:80 -v /root/site:/www hello-web    serves your own files\n"
+    "import os\n"
+    "import socket\n"
+    "\n"
+    "import env\n"
+    "\n"
+    "PORT = int(env.get('PORT', '80'))\n"
+    "ROOT = '/www'\n"
+    "TYPES = {'html': 'text/html', 'htm': 'text/html', 'css': 'text/css', 'txt': 'text/plain',\n"
+    "         'js': 'text/javascript', 'json': 'application/json', 'svg': 'image/svg+xml',\n"
+    "         'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif',\n"
+    "         'ico': 'image/x-icon'}\n"
+    "\n"
+    "\n"
+    "def head(c, status, ctype, length):\n"
+    "    c.sendall(('HTTP/1.0 %s\\r\\nContent-Type: %s\\r\\nContent-Length: %d\\r\\n'\n"
+    "               'Connection: close\\r\\n\\r\\n' % (status, ctype, length)).encode())\n"
+    "\n"
+    "\n"
+    "def page(c, status, text):\n"
+    "    body = ('<!doctype html><title>%s</title><h1>%s</h1>' % (status, text)).encode()\n"
+    "    head(c, status, 'text/html', len(body))\n"
+    "    c.sendall(body)\n"
+    "    return status\n"
+    "\n"
+    "\n"
+    "def serve(c):\n"
+    "    parts = c.readline().decode().split()\n"
+    "    while True:  # the request's headers: not needed here\n"
+    "        line = c.readline()\n"
+    "        if not line or line == b'\\r\\n':\n"
+    "            break\n"
+    "    if len(parts) < 2:\n"
+    "        return page(c, '400 Bad Request', 'Bad request')\n"
+    "    method, path = parts[0], parts[1].split('?')[0]\n"
+    "    if method not in ('GET', 'HEAD'):\n"
+    "        return page(c, '405 Method Not Allowed', 'Only GET is supported')\n"
+    "    if '..' in path or not path.startswith('/'):\n"
+    "        return page(c, '400 Bad Request', 'Bad path')\n"
+    "    try:\n"
+    "        st = os.stat(ROOT + path)\n"
+    "        if st[0] & 0x4000:  # a folder\n"
+    "            path = path.rstrip('/') + '/index.html'\n"
+    "            st = os.stat(ROOT + path)\n"
+    "    except OSError:\n"
+    "        return page(c, '404 Not Found', 'Not found: ' + path)\n"
+    "    head(c, '200 OK', TYPES.get(path.rsplit('.', 1)[-1].lower(), 'application/octet-stream'), st[6])\n"
+    "    if method == 'GET':\n"
+    "        with open(ROOT + path, 'rb') as f:\n"
+    "            while True:\n"
+    "                chunk = f.read(512)\n"
+    "                if not chunk:\n"
+    "                    break\n"
+    "                c.sendall(chunk)\n"
+    "    return '200 OK'\n"
+    "\n"
+    "\n"
+    "s = socket.socket()\n"
+    "s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n"
+    "s.bind(('0.0.0.0', PORT))\n"
+    "s.listen(2)\n"
+    "print('hello-web: serving %s on port %d' % (ROOT, PORT))\n"
+    "while True:\n"
+    "    c, addr = s.accept()\n"
+    "    c.settimeout(10)\n"
+    "    try:\n"
+    "        print(addr[0], serve(c))\n"
+    "    except OSError as e:\n"
+    "        print(addr[0], 'error', e)\n"
+    "    c.close()\n";
+
+const char kWebIndex[] =
+    "<!doctype html>\n"
+    "<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">\n"
+    "<title>hello-web</title>\n"
+    "<style>body{font-family:system-ui,sans-serif;max-width:40em;margin:2em auto;padding:0 1em;line-height:1.5}\n"
+    "code{background:#eee;padding:0 .3em;border-radius:3px}</style></head>\n"
+    "<body>\n"
+    "<h1>Hello from a container on an ESP32!</h1>\n"
+    "<p>This page comes from a Python web server running in a MiniLinux docker container,\n"
+    "on a microcontroller with less than 1 MB of RAM.</p>\n"
+    "<p>Serve your own site: put an <code>index.html</code> in <code>/root/site</code> on the board, then</p>\n"
+    "<p><code>docker run -d -p 80:80 -v /root/site:/www hello-web</code></p>\n"
+    "</body></html>\n";
+
 struct Builtin {
   const char* name;
   const char* summary;
@@ -473,6 +568,7 @@ struct Builtin {
 const Builtin kBuiltins[] = {
     {"hello-world", "prints a greeting and explains what docker did"},
     {"python", "MicroPython 1.29: the >>> prompt, or a base for your own images (FROM python)"},
+    {"hello-web", "a small web server for /www: docker run -d -p 8080:80 hello-web"},
 };
 
 const Builtin* builtin_image(const std::string& name) {
@@ -500,6 +596,17 @@ bool pull_builtin(Tty& o, const std::string& name, const std::string& tag) {
       return false;
     }
     im.cmd = {"python", "/hello.py"};
+  } else if (name == "hello-web") {
+    make_dirs(dir + "/rootfs/app");
+    make_dirs(dir + "/rootfs/www");
+    if (!vfs::write_text(dir + "/rootfs/app/server.py", kWebServerPy) ||
+        !vfs::write_text(dir + "/rootfs/www/index.html", kWebIndex)) {
+      o.print("Error: could not write the image (filesystem full?)\r\n");
+      remove_path(dir);
+      return false;
+    }
+    im.cmd = {"python", "/app/server.py"};
+    im.env.push_back({"PORT", "80"});
   } else {  // python: an empty folder and the >>> prompt
     im.cmd = {"python3"};
     im.env.push_back({"PYTHON_VERSION", "1.29.0 (MicroPython)"});
@@ -651,6 +758,7 @@ pyrun::Job make_job(const Container& c) {
   for (auto& a : args) job.args.push_back(S(a));
   job.cwd = c.workdir;
   job.sandbox.mounts = c.mounts;
+  job.ports = c.ports;
   job.log_path = container_dir(c.name) + "/log";
   job.owner = c.name;
   return job;
@@ -721,6 +829,7 @@ void usage(Tty& o) {
       "      -d  in the background     -it  attached (the default; Ctrl-C stops it)\r\n"
       "      --name NAME   -e KEY=VALUE   -v /host/dir:/dir   -w /dir   --rm\r\n"
       "      --restart always (start again at boot)   -m 32k (Python memory)\r\n"
+      "      -p 8080:80   the program's port 80 answers on the board's port 8080\r\n"
       "  ps [-a] [-q]                   list running (all) containers\r\n"
       "  start [-a] NAME | stop NAME | restart NAME\r\n"
       "  logs [-f] [--tail N] NAME      what a container printed\r\n"
@@ -731,7 +840,7 @@ void usage(Tty& o) {
       "      can't run on an ESP32. Big ones need an ESP32-S3 with PSRAM.\r\n"
       "  container prune | image prune  remove stopped containers / unused images\r\n"
       "  info | version\r\n\r\n"
-      "Built-in images: hello-world, python. Try: docker run hello-world\r\n"
+      "Built-in images: hello-world, python, hello-web. Try: docker run hello-world\r\n"
       "From Docker Hub: docker run secondstate/rust-example-hello\r\n");
 }
 
@@ -750,18 +859,20 @@ int cmd_ps(Context& ctx, int argc, char** argv) {
   std::vector<Container> list;
   all_containers(list);
   if (!quiet)
-    o.print("CONTAINER ID   IMAGE          COMMAND                CREATED          STATUS                  NAMES\r\n");
+    o.print("CONTAINER ID   IMAGE          COMMAND                CREATED          STATUS                  PORTS                  NAMES\r\n");
   for (auto& c : list) {
     if (!all && !is_running(c)) continue;
     if (quiet) {
       o.printf("%s\r\n", c.id.c_str());
       continue;
     }
-    String created = ago(c.created);
-    o.printf("%s   %s %s %s %s %s\r\n", c.id.c_str(), cell(c.image, 14).c_str(),
+    String created = ago(c.created), ports;
+    for (auto& p : c.ports)
+      ports += (ports.length() ? ", " : "") + String("0.0.0.0:") + p.host + "->" + p.container + "/tcp";
+    o.printf("%s   %s %s %s %s %s %s\r\n", c.id.c_str(), cell(c.image, 14).c_str(),
              cell("\"" + cmd_text(c.cmd) + "\"", 22).c_str(),
              cell(created.length() ? created : String("-"), 16).c_str(), cell(status_text(c), 23).c_str(),
-             c.name.c_str());
+             cell(ports, 22).c_str(), c.name.c_str());
   }
   return 0;
 }
@@ -809,6 +920,7 @@ struct RunOptions {
   String name, workdir;
   Env env;
   std::vector<pyrun::Mount> mounts;
+  std::vector<pyrun::Port> ports;
   uint32_t memory = 0;
   String image;
   std::vector<String> cmd;  // overrides the image's CMD
@@ -897,9 +1009,18 @@ bool parse_run(Tty& o, int argc, char** argv, int first, RunOptions& r) {
       }
       r.memory = bytes;
     } else if (is(a, "-p", "--publish")) {
-      o.print("docker: -p is not supported: Python in a container has no network sockets.\r\n"
-              "To serve a website from the board, use httpd.\r\n");
-      return false;
+      if (!value(a[1] == 'p' ? "-p" : "--publish", v)) return false;
+      uint16_t host, container;
+      if (!df::parse_port(D(v), host, container, err)) {
+        o.printf("docker: %s\r\n", err.c_str());
+        return false;
+      }
+      for (auto& p : r.ports)
+        if (p.host == host || p.container == container) {
+          o.printf("docker: port %u is published twice\r\n", host == p.host ? host : container);
+          return false;
+        }
+      r.ports.push_back({host, container});
     } else if (a[1] != '-' && strspn(a + 1, "dit") == strlen(a + 1) && a[1]) {  // -d -it -dit
       if (strchr(a, 'd')) r.detach = true;
       if (strchr(a, 'i') || strchr(a, 't')) r.interactive = true;
@@ -950,11 +1071,19 @@ bool create_container(Context& ctx, const RunOptions& r, Container& c) {
     o.printf("docker: %s\r\n", err.c_str());
     return false;
   }
+  if (!r.ports.empty()) {
+    std::vector<std::string> cmd, wa;
+    for (auto& a : c.cmd) cmd.push_back(D(a));
+    if (df::wasm_args(cmd, wa))
+      o.print("docker: note: WebAssembly programs have no network sockets yet; -p works for\r\n"
+              "Python containers (e.g. hello-web).\r\n");
+  }
   c.workdir = r.workdir.length() ? r.workdir : im.workdir;
   c.env = im.env;
   add_env(c.env, "HOSTNAME", c.id);
   for (auto& e : r.env) add_env(c.env, e.first, e.second);
   c.mounts = r.mounts;
+  c.ports = r.ports;
   c.restart_always = r.restart_always;
   c.auto_remove = r.auto_remove;
   c.memory = r.memory;
@@ -1408,7 +1537,7 @@ int cmd_build(Context& ctx, int argc, char** argv) {
               "      Put the files the program needs in the build folder and COPY them.\r\n");
       continue;
     } else if (op == "EXPOSE") {
-      o.print(" ---> Ignored: programs in a container have no network sockets.\r\n");
+      o.print(" ---> Noted: publish the port when you run it, e.g. docker run -p 8080:80\r\n");
       continue;
     } else if (op == "LABEL" || op == "ARG" || op == "USER" || op == "VOLUME" || op == "MAINTAINER" ||
                op == "STOPSIGNAL" || op == "HEALTHCHECK" || op == "SHELL" || op == "ONBUILD") {
@@ -1590,7 +1719,7 @@ int cmd_docker(Context& ctx, int argc, char** argv) {
   if (!strcmp(sub, "rmi")) return cmd_rmi(ctx, argc, argv);
   if (!strcmp(sub, "info")) return cmd_info(ctx);
   if (!strcmp(sub, "version") || !strcmp(sub, "--version") || !strcmp(sub, "-v")) {
-    o.printf("Docker version %s (MiniLinux's own; runs MicroPython containers)\r\n", kVersion);
+    o.printf("Docker version %s (MiniLinux's own; runs MicroPython and WebAssembly containers)\r\n", kVersion);
     return 0;
   }
   if (!strcmp(sub, "exec") || !strcmp(sub, "attach") || !strcmp(sub, "commit") ||

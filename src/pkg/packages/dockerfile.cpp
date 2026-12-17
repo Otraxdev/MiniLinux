@@ -386,4 +386,56 @@ bool wasm_args(const std::vector<std::string>& cmd, std::vector<std::string>& ar
   return true;
 }
 
+static bool port_number(const std::string& s, uint16_t& out) {
+  if (s.empty() || s.size() > 5) return false;
+  uint32_t v = 0;
+  for (char c : s) {
+    if (c < '0' || c > '9') return false;
+    v = v * 10 + (c - '0');
+  }
+  if (v < 1 || v > 65535) return false;
+  out = (uint16_t)v;
+  return true;
+}
+
+bool parse_port(const std::string& spec, uint16_t& host, uint16_t& container, std::string& err) {
+  std::string s = spec;
+  size_t slash = s.find('/');
+  if (slash != std::string::npos) {
+    std::string proto = s.substr(slash + 1);
+    if (proto != "tcp") {
+      err = "-p " + spec + ": only tcp ports are supported";
+      return false;
+    }
+    s = s.substr(0, slash);
+  }
+  std::vector<std::string> parts;
+  size_t pos = 0;
+  for (;;) {
+    size_t c = s.find(':', pos);
+    parts.push_back(s.substr(pos, c == std::string::npos ? std::string::npos : c - pos));
+    if (c == std::string::npos) break;
+    pos = c + 1;
+  }
+  if (parts.size() == 3) {  // an address: the board has one, so any is the same
+    if (parts[0] != "0.0.0.0" && parts[0] != "" && parts[0] != "127.0.0.1") {
+      err = "-p " + spec + ": the address must be 0.0.0.0";
+      return false;
+    }
+    parts.erase(parts.begin());
+  }
+  bool ok = parts.size() == 1 ? port_number(parts[0], host) && port_number(parts[0], container)
+          : parts.size() == 2 ? port_number(parts[0], host) && port_number(parts[1], container)
+                              : false;
+  if (!ok) {
+    err = "invalid port \"" + spec + "\": use -p BOARD_PORT:CONTAINER_PORT, e.g. -p 8080:80";
+    return false;
+  }
+  if (host == 22) {
+    err = "-p " + spec + ": port 22 is the board's SSH login";
+    return false;
+  }
+  return true;
+}
+
 }  // namespace dockerfile
