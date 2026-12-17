@@ -38,11 +38,17 @@ int cmd_mv(Context&, int, char**);
 int cmd_df(Context&, int, char**);
 // pkg/apt.cpp
 int cmd_apt(Context&, int, char**);
+#ifdef MINILINUX_APT_TEST
+int cmd_apttest(Context&, int, char**);  // pkg/apt_selftest.cpp
+#endif
 // neofetch.cpp
 int cmd_neofetch(Context&, int, char**);
 
 // Keep alphabetical: `help` prints in this order.
 static const Command kCommands[] = {
+#ifdef MINILINUX_APT_TEST
+    {"apttest", "package security self-test (test build only)", cmd_apttest},
+#endif
     {"apt", "install packages: nano, htop, fastfetch...", cmd_apt},
     {"apt-get", "same as apt", cmd_apt},
     {"cat", "print files", cmd_cat},
