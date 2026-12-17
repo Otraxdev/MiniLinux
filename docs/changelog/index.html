@@ -35,7 +35,21 @@
      <a href="https://github.com/Otraxdev/MiniLinux">Source code</a></p>
 
   <div class="card">
-    <h2>0.2.3 <span class="tag">latest</span> <span class="date">17 Dec 2026</span></h2>
+    <h2>0.2.4 <span class="tag">latest</span> <span class="date">17 Dec 2026</span></h2>
+    <ul>
+      <li><b>docker.</b> <code>apt install docker</code> adds MiniLinux's own small Docker (not the
+          real one, which needs the Linux kernel). Containers run MicroPython or WebAssembly
+          programs, each in a folder of its own that it sees as <code>/</code>:
+          <code>docker run hello-world</code>, <code>docker run -it python</code>,
+          <code>docker build -t app .</code>, <code>docker run -d app</code>, <code>ps</code>,
+          <code>logs</code>, <code>stop</code>. One container runs at a time.</li>
+      <li><b>Docker Hub.</b> <code>docker pull</code> downloads WebAssembly (wasi/wasm) images over
+          HTTPS and checks every layer's SHA-256. Big images need an ESP32-S3 with PSRAM.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>0.2.3 <span class="date">17 Dec 2026</span></h2>
     <ul>
       <li><b>vim.</b> <code>apt install vim</code> adds a vim-style editor (MiniLinux's own, not
           the real Vim): NORMAL and INSERT modes, <code>dd</code> <code>yy</code> <code>p</code>,
