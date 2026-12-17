@@ -320,7 +320,11 @@ bool begin() {
                "  cat note.txt              read it back\n"
                "  mkdir projects            make a folder\n"
                "  df                        free space on the board\n"
-               "  help                      every command\n");
+               "  help                      every command\n"
+               "\n"
+               "Power:\n"
+               "  reboot now                restart the board\n"
+               "  shutdown / halt           power off (sleeps until you press RESET)\n");
   }
   return true;
 }
