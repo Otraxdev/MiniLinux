@@ -1,0 +1,16 @@
+{
+  "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+  "schemaVersion": 2,
+  "config": {
+    "mediaType": "application/vnd.docker.container.image.v1+json",
+    "digest": "sha256:724fae514f3b19310c785ce238cb031899b19b5f47e4151b30e740a959b25834",
+    "size": 1121
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+      "digest": "sha256:269cd1915aa948a1bbdbe80a667b5ec0d6ea425ec9df7d52839046475cd552e8",
+      "size": 502819
+    }
+  ]
+}

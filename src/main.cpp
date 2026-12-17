@@ -6,6 +6,7 @@
 #include "hal/net_compat.h"
 #include "net/wifi_manager.h"
 #include "pkg/apt.h"
+#include "pkg/packages/list.h"
 #include "shell/session.h"
 #include "ssh/ssh_server.h"
 #include "term/terminal.h"
@@ -50,6 +51,7 @@ void setup() {
   net::wifi().set_logger(log_to_serial);
   ssh::server().set_logger(log_to_serial);
   net::wifi().begin();
+  docker_boot();
 }
 
 static void run_ssh_session() {

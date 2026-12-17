@@ -21,3 +21,5 @@ int cmd_python(Context&, int, char**);
 int cmd_httpd(Context&, int, char**);
 int cmd_netwatch(Context&, int, char**);
 int cmd_vim(Context&, int, char**);  // vim and vim-colors
+int cmd_docker(Context&, int, char**);
+void docker_boot();  // at startup: restart containers made with --restart always

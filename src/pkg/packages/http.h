@@ -3,6 +3,9 @@
 // HTTPS certificates are checked against ESP-IDF's built-in CA bundle.
 #include <Arduino.h>
 
+#include <utility>
+#include <vector>
+
 #include "../../shell/context.h"
 
 namespace http {
@@ -19,12 +22,17 @@ struct Result {
 
 using Progress = void (*)(Context&, size_t received, int total);
 
+// Extra request headers ("Authorization", "Accept"). They go only to the URL's own host:
+// after a redirect to another host (a registry's download server) they are left out.
+using Headers = std::vector<std::pair<String, String>>;
+
 // Downloads `url` into `sink`, following up to 5 redirects (also between
 // http and https). Ctrl-C stops it. A sink that returns a short write ends
 // the download with sink_full set (the status code is kept). With https_only, a plain http
 // URL or a redirect to one is refused before connecting.
 Result get(Context& ctx, const String& url, Print& sink, Progress progress = nullptr,
-           const char* user_agent = "curl/minilinux-1.0", bool https_only = false);
+           const char* user_agent = "curl/minilinux-1.0", bool https_only = false,
+           const Headers* headers = nullptr);
 
 // "example.com" -> "http://example.com"
 String fix_url(const char* u);
