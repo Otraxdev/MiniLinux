@@ -57,7 +57,8 @@ static const Package kPackages[] = {
      "that it sees as /, with its own variables (-e) and log. docker run hello-world,\n"
      "docker run -it python, docker build -t app ., docker run -d app, ps, logs, stop.\n"
      "docker pull gets WebAssembly (wasi/wasm) images from Docker Hub; big ones need an\n"
-     "ESP32-S3 with PSRAM. One container runs at a time.",
+     "ESP32-S3 with PSRAM. Web servers: docker run -d -p 8080:80 hello-web.\n"
+     "One container runs at a time.",
      CMDS(kDocker)},
     {"fastfetch", "1.0", "utils", "System information with a logo",
      "Shows the board, chip, memory, storage, network and more next to a logo.", CMDS(kFastfetch)},

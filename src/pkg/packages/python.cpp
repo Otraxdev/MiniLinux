@@ -22,6 +22,7 @@
 #include "genhdr/mpversion.h"
 #include "port/mlpy.h"
 #include "pyrun.h"
+#include "pysocket.h"
 #include "wasm.h"
 
 namespace {
@@ -159,6 +160,7 @@ void begin_job(const pyrun::Job& job, Context* ctx) {
   g_sandbox = job.sandbox;
   g_wasm = job.wasm;
   g_wasm_env = job.env;
+  pysock::begin(job.ports);
   open_log(job.log_path);
 }
 
@@ -166,6 +168,7 @@ void end_job() {
   // Pins keep their level after Python exits (a script can leave an LED on),
   // but PWM channels are a shared resource: free them.
   stop_all_pwm();
+  pysock::close_all();  // a server's port is free again at once
   close_log();
   g_sandbox = pyrun::Sandbox();
   g_ctx = nullptr;

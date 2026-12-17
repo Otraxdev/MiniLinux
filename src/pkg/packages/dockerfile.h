@@ -47,6 +47,10 @@ bool parse_volume(const std::string& spec, std::string& source, std::string& tar
 // "-e KEY=VALUE" -> key, value. KEY: letters, digits, '_', not starting with a digit.
 bool parse_env(const std::string& spec, std::string& key, std::string& value, std::string& err);
 
+// docker run -p: "8080:80", "0.0.0.0:8080:80", "80" (the same port on both), with an
+// optional "/tcp". host = the board's port, container = the program's.
+bool parse_port(const std::string& s, uint16_t& host, uint16_t& container, std::string& err);
+
 // "32k", "48K", "65536" -> bytes. false if not a size.
 bool parse_size(const std::string& s, uint32_t& bytes);
 

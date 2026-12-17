@@ -103,6 +103,19 @@ int main() {
   CHECK(!wasm_args(V{"python", "app.py"}, a));
   CHECK(!wasm_args(V{"wasmtime"}, a));
   CHECK(!wasm_args(V{".wasm"}, a));
+  {
+    uint16_t h = 0, c = 0;
+    CHECK(parse_port("8080:80", h, c, err) && h == 8080 && c == 80);
+    CHECK(parse_port("80", h, c, err) && h == 80 && c == 80);
+    CHECK(parse_port("0.0.0.0:81:8000/tcp", h, c, err) && h == 81 && c == 8000);
+    CHECK(!parse_port("8080:80/udp", h, c, err));
+    CHECK(!parse_port("22:80", h, c, err));
+    CHECK(!parse_port("0:80", h, c, err));
+    CHECK(!parse_port("70000:80", h, c, err));
+    CHECK(!parse_port("1.2.3.4:80:80", h, c, err));
+    CHECK(!parse_port("a:b", h, c, err));
+    CHECK(!parse_port("", h, c, err));
+  }
   CHECK(python_args(V{}, a, err) && a.empty());
   CHECK(python_args(V{"python", "-c", "print(1)"}, a, err) && (a == V{"-c", "print(1)"}));
   CHECK(!python_args(V{"python", "-c"}, a, err));
