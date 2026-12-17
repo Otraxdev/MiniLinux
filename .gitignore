@@ -19,3 +19,6 @@ secrets.h
 
 # Superpowers plan workspaces
 .superpowers/
+
+# Python caches
+__pycache__/

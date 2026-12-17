@@ -1,0 +1,147 @@
+minilinux-packages 1
+serial 1
+package 2048
+version 1.0
+kind python
+summary slide and merge tiles to reach 2048
+command 2048 main.py
+file main.py 2736 a736616315ae5166ffccb35f2bf82cbbcbe6424ae023b40e6666646170943a2f
+end
+package calc
+version 1.0
+kind python
+summary calculator for expressions like (2+3)*4
+command calc main.py
+file main.py 3658 3076ce43fe18293f8211bae86080fb0df964f9adccc4ec79a00a3a20b16fdfed
+end
+package dice
+version 1.0
+kind python
+summary roll dice or flip a coin
+command dice main.py
+file main.py 821 956a2d0f7b5c3a2f308feee21a9ba7f81c6108869fd389e91a0246382686eee2
+end
+package guess
+version 1.0
+kind python
+summary guess the secret number
+command guess main.py
+file main.py 903 6779f1c0b2b9d66bd2618b156d61893eacc4355fbe9d9b7645a71b7ba3cb5fbe
+end
+package hangman
+version 1.0
+kind python
+summary guess the word letter by letter
+command hangman main.py
+file main.py 2152 2f616fddb8cc1ec75211e46b7d9a643801010b27d6b361e2b389c80f11962fa2
+end
+package minesweeper
+version 1.0
+kind python
+summary find the mines on a small field
+command minesweeper main.py
+file main.py 2926 a8749be49f326055ac977ca82b18290d25045ab806af2113cc34ffb8f162137f
+end
+package quote
+version 1.0
+kind python
+summary a proverb to start the day
+command quote main.py
+file main.py 1144 3c363cfe7a98888f600a46e97f033ac7b1ff4ba117b0adcb3efbe30a336d1a89
+end
+package stopwatch
+version 1.0
+kind python
+summary stopwatch with lap times
+command stopwatch main.py
+file main.py 969 e3e55c23b7f0bb526b3c56341b649500488ca7bf8eba92c5a4f4820ad432ee7f
+end
+package tictactoe
+version 1.0
+kind python
+summary tic-tac-toe against the board
+command tictactoe main.py
+file main.py 1778 21ec62eb0e0e39f907737d0e6ee1fe3dfa24a94a65b1e38acb6bebd8cfbd30a4
+end
+package todo
+version 1.0
+kind python
+summary a small to-do list
+command todo main.py
+file main.py 1514 b8ad19b5f84b308bd9c9ee6d1eb6b3364375c96eb4e578de798ec35d0f87887a
+end
+package cmatrix
+version 1.0
+kind builtin
+summary Falling characters screensaver
+end
+package cowsay
+version 1.0
+kind builtin
+summary A talking cow
+end
+package curl
+version 1.0
+kind builtin
+summary Fetch web pages and files (http, https)
+end
+package fastfetch
+version 1.0
+kind builtin
+summary System information with a logo
+end
+package htop
+version 1.0
+kind builtin
+summary Interactive system monitor
+end
+package iputils-ping
+version 1.0
+kind builtin
+summary Tools to test whether hosts are reachable
+end
+package lynx
+version 1.0
+kind builtin
+summary Text-mode web browser
+end
+package nano
+version 1.0
+kind builtin
+summary Small, friendly text editor
+end
+package net-tools
+version 1.0
+kind builtin
+summary Classic network tools (arp, netstat)
+end
+package nmap
+version 1.0
+kind builtin
+summary Network port scanner
+end
+package python3
+version 1.29.0
+kind builtin
+summary Python 3 language (MicroPython)
+end
+package sl
+version 1.0
+kind builtin
+summary A train for when you mistype ls
+end
+package snake
+version 1.0
+kind builtin
+summary Snake game
+end
+package tree
+version 1.0
+kind builtin
+summary List folders as a tree
+end
+package wget
+version 1.0
+kind builtin
+summary Download files from the web
+end
