@@ -15,6 +15,14 @@ MiniLinux gives a root shell over your network, so please read this before using
 - The **setup hotspot** (`MiniLinux-Setup-XXXX`, WPA2) only runs while Wi-Fi is being set
   up, and its page only answers devices connected to the hotspot itself.
 - Wi-Fi credentials are saved only after a successful connection. Telnet is not used.
+- **Signed packages.** `apt` installs only from the package list on the MiniLinux website,
+  and only if the list carries a valid ed25519 signature from the maintainer's key, which
+  is kept offline and never in this repository or on GitHub. The board checks every
+  downloaded file's size and SHA-256 against the signed list. It refuses lists older than
+  the last one it accepted, so an old list with a since-fixed bug can't be replayed. It
+  refuses unsafe file names. Downloads use HTTPS only.
+- An online package runs as root like any `python3` script, so it could, for example, use
+  the board's pins. That is why only packages signed by the maintainer can be installed.
 
 ## What you should do
 
@@ -23,6 +31,10 @@ MiniLinux gives a root shell over your network, so please read this before using
   is meant for your home network. Use a VPN if you need access from outside.
 - Check the host-key fingerprint printed on the serial console the first time you connect.
 - Only use `nmap` on networks you own or are allowed to test.
+- Before giving the board to someone else, run `wifi forget`: the board's flash isn't
+  encrypted, so someone holding it could read the saved Wi-Fi password.
+- Never flash firmware built with the `esp32-c6-apttest` env on a board you use: it trusts
+  a throwaway test key.
 
 ## Reporting a problem
 

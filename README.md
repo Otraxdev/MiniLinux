@@ -94,7 +94,25 @@ wget URL                 download a file       snake                  play snake
 
 ### Packages (`apt`)
 
-Packages are built into the firmware; `apt install` switches them on.
+`apt` installs only from the signed MiniLinux package list at
+`https://otraxdev.github.io/MiniLinux/packages/`:
+
+```
+apt update            # fetch the package list and check its signature
+apt list              # what you can install
+apt install hangman   # install a package (also: apt remove, apt upgrade)
+```
+
+There are two kinds of package. **Built-in** packages are already in the firmware, and
+installing one switches it on. **Online** packages are small Python programs: the board
+downloads them, checks them, and saves them in `/usr/lib/apt`.
+
+**Why this is safe:** the package list is signed with a key that never leaves the
+maintainer's PC, and every board has the matching public key built in. A board installs a
+file only if its size and SHA-256 match the signed list, and it refuses an older list than
+the last one it accepted. A hacked website or GitHub account can't push code to your board.
+
+**Built-in packages**
 
 | Package | Command | What it does |
 |---|---|---|
@@ -109,6 +127,17 @@ Packages are built into the firmware; `apt install` switches them on.
 | `nmap` | `nmap [-p PORTS] HOST` | scan a host on **your own** network for open ports |
 | `net-tools` | `arp`, `netstat` | ARP table and connections |
 | `cowsay`, `sl`, `cmatrix`, `snake` | | for fun |
+
+**Online packages** (Python)
+
+| Package | What it does |
+|---|---|
+| `hangman`, `guess`, `tictactoe`, `minesweeper`, `2048` | games |
+| `calc` | calculator: `calc "(2+3)*4"` (never runs your text as code) |
+| `todo` | to-do list: `todo add buy milk`, `todo done 1` |
+| `dice`, `stopwatch`, `quote` | roll dice or flip a coin, lap timer, a proverb a day |
+
+Making your own: see [Publishing packages](#publishing-packages).
 
 ### Python and hardware
 
@@ -159,6 +188,24 @@ python -m platformio device monitor -e esp32-c6
   [scripts/gen_micropython.py](scripts/gen_micropython.py). You only need that script if you
   change the Python configuration.
 - Developer notes and architecture: [CLAUDE.md](CLAUDE.md).
+
+## Publishing packages
+
+For the maintainer (needs the signing key):
+
+1. Put a package in `packages/<name>/`, containing `main.py` and a `package.ini`:
+   ```
+   version = 1.0
+   summary = what it does, in one line
+   command = <name> main.py
+   ```
+2. Test it: `python -m unittest scripts/test_packages.py`
+3. Sign and build the website files: `python scripts/pkg_publish.py` (asks for the key's
+   passphrase), then commit and push `docs/packages/`.
+
+The key is created once with `python scripts/pkg_publish.py --new-key`. It is stored in
+`%USERPROFILE%\.minilinux\` outside the project and never committed. Keep an offline backup:
+without it, no new package list can be published until a firmware with a new key is out.
 
 ## Security
 
