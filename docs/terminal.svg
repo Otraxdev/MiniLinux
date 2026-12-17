@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="900" height="544" viewBox="0 0 900 544" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">
+  <rect width="900" height="544" rx="12" fill="#0d1117"/>
+  <rect width="900" height="36" rx="12" fill="#21262d"/>
+  <rect y="24" width="900" height="12" fill="#21262d"/>
+  <circle cx="22" cy="18" r="6" fill="#ff5f56"/><circle cx="42" cy="18" r="6" fill="#ffbd2e"/><circle cx="62" cy="18" r="6" fill="#27c93f"/>
+  <text x="450" y="23" text-anchor="middle" fill="#8b949e" font-size="13">root@minilinux: ~ — ssh</text>
+  <g fill="#c9d1d9">
+    <text x="20" y="66"><tspan fill="#4ade80">root@minilinux</tspan>:<tspan fill="#60a5fa">~</tspan># uname -a</text>
+    <text x="20" y="88">MiniLinux minilinux 0.1.0 ESP32-C6 riscv32</text>
+    <text x="20" y="118"><tspan fill="#4ade80">root@minilinux</tspan>:<tspan fill="#60a5fa">~</tspan># apt install python3</text>
+    <text x="20" y="140">Reading package lists... Done</text>
+    <text x="20" y="162">The following NEW packages will be installed:</text>
+    <text x="20" y="184">  python3</text>
+    <text x="20" y="206">Setting up python3 (1.29.0) ...</text>
+    <text x="20" y="236"><tspan fill="#4ade80">root@minilinux</tspan>:<tspan fill="#60a5fa">~</tspan># python</text>
+    <text x="20" y="258">MicroPython v1.29.0 on 2026-12-16; MiniLinux with ESP32 (RISC-V)</text>
+    <text x="20" y="280"><tspan fill="#f0883e">&gt;&gt;&gt;</tspan> import machine</text>
+    <text x="20" y="302"><tspan fill="#f0883e">&gt;&gt;&gt;</tspan> machine.led(0, 0, 40)   <tspan fill="#8b949e"># the board's LED turns blue</tspan></text>
+    <text x="20" y="324"><tspan fill="#f0883e">&gt;&gt;&gt;</tspan> 2**100</text>
+    <text x="20" y="346">1267650600228229401496703205376</text>
+    <text x="20" y="368"><tspan fill="#f0883e">&gt;&gt;&gt;</tspan> exit()</text>
+    <text x="20" y="398"><tspan fill="#4ade80">root@minilinux</tspan>:<tspan fill="#60a5fa">~</tspan># free</text>
+    <text x="20" y="420">            total       used       free   min free</text>
+    <text x="20" y="442">Mem:       379 KB     144 KB     235 KB     154 KB</text>
+    <text x="20" y="472"><tspan fill="#4ade80">root@minilinux</tspan>:<tspan fill="#60a5fa">~</tspan># ls /</text>
+    <text x="20" y="494"><tspan fill="#60a5fa">etc   home  proc  root  tmp   var</tspan></text>
+    <text x="20" y="524"><tspan fill="#4ade80">root@minilinux</tspan>:<tspan fill="#60a5fa">~</tspan># <tspan fill="#c9d1d9">█</tspan></text>
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+# Build output (rebuilt by PlatformIO)
+.pio/
+.vscode/
+release/
+
+# MicroPython checkout used only by scripts/gen_micropython.py
+# (the generated copy in lib/micropython/ is committed, so builds need no checkout)
+third_party/
+
+# Never commit secrets or local settings
+.env
+*.pem
+*.key
+secrets.h
+.claude/settings.local.json

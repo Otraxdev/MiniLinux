@@ -1,0 +1,16 @@
+{
+  "name": "MiniLinux",
+  "version": "0.1.0",
+  "home_assistant_domain": "",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C6",
+      "parts": [{ "path": "firmware/minilinux-esp32c6-factory.bin", "offset": 0 }]
+    },
+    {
+      "chipFamily": "ESP32",
+      "parts": [{ "path": "firmware/minilinux-esp32-factory.bin", "offset": 0 }]
+    }
+  ]
+}

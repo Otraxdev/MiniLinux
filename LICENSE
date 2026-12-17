@@ -19,3 +19,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---------------------------------------------------------------------------
+Third-party code included in the firmware:
+
+- MicroPython (lib/micropython): MIT License, Copyright (c) 2013-2026 Damien P.
+  George and contributors. See lib/micropython/LICENSE.
+- LibSSH-ESP32 (fetched by PlatformIO, linked into the firmware): libssh is
+  LGPL-2.1. The full source of MiniLinux is in this repository, so you can
+  rebuild the firmware against a modified libssh.
+- Arduino-ESP32 / ESP-IDF (fetched by PlatformIO): Apache-2.0 / LGPL-2.1 parts.

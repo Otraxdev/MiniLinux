@@ -1,2 +1,174 @@
-# MiniLinux
-Run minal linux on your esp boards with SSH
+<p align="center">
+  <img src="docs/banner.svg" alt="MiniLinux: a Linux-like shell for ESP32 boards, over SSH" width="100%">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <img alt="Board: ESP32-C6" src="https://img.shields.io/badge/board-ESP32--C6%20%7C%20ESP32-blue">
+  <img alt="Built with PlatformIO" src="https://img.shields.io/badge/built%20with-PlatformIO-orange">
+  <img alt="Python: MicroPython" src="https://img.shields.io/badge/python-MicroPython%201.29-yellow">
+</p>
+
+**MiniLinux turns a $5 ESP32 board into a tiny Linux-like computer you log into with SSH.**
+Flash it, connect it to your Wi-Fi from your phone, then `ssh root@<ip>` from your laptop and
+you get a Debian-flavoured shell: files and folders, `apt install`, `nano`, `htop`, a text web
+browser, Python, network tools and games.
+
+> **Honest note:** these chips have about 512 KB of RAM and no MMU, so they can't run the real
+> Linux kernel or Debian packages. MiniLinux is its own small userland written in C++ that looks
+> and feels like Linux. Every command and "package" is our own implementation (Python is
+> [MicroPython](https://micropython.org)).
+
+<p align="center">
+  <img src="docs/terminal.svg" alt="A MiniLinux SSH session: uname, apt install python3, Python controlling the LED, free, ls" width="760">
+</p>
+
+## Features
+
+- 🔐 **SSH login** with a random first password, forced password change, hashed passwords and login rate limits
+- 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
+- 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
+- 📦 **`apt`** with installable packages: `nano`, `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `arp`, `netstat`, `cowsay`, `cmatrix`, `sl`, `snake`
+- 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, and a `machine` module for pins, PWM, ADC and the RGB LED
+- 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
+- 🧰 Tab completion, command history, Ctrl-C, full-screen programs
+
+## Quick start (no programming needed)
+
+### 1. Flash the firmware
+
+**Easiest: one click in the browser.** Plug the board into your computer with USB (the port
+marked **UART** on the C6 DevKit), open the
+**[MiniLinux web installer](https://otraxdev.github.io/MiniLinux/flash/)** in Chrome or Edge and click
+**Connect & install**. It detects your chip and writes everything at the right address.
+
+**Or by hand:** download the `.bin` for your board from the [**latest release**](../../releases/latest):
+
+| Board | File | Status |
+|---|---|---|
+| ESP32-C6 DevKit | `minilinux-esp32c6-factory.bin` | tested |
+| ESP32 (classic) DevKit | `minilinux-esp32-factory.bin` | builds; not yet tested on hardware |
+
+Write it at address **`0x0`** (not `0x10000`: these are complete images that include the
+bootloader, and writing them anywhere else makes the board restart over and over):
+
+```
+pip install esptool
+python -m esptool write_flash 0x0 minilinux-esp32c6-factory.bin
+```
+
+or use the [ESP web flasher](https://espressif.github.io/esptool-js/) with **Flash Address** `0x0`.
+
+> **Updating a board that already runs MiniLinux?** Flashing a release image resets the saved
+> Wi-Fi, root password and SSH host key (your files are kept). Set it up again as below; your
+> SSH app will warn that the host key changed, which is expected.
+
+### 2. Connect it to your Wi-Fi
+
+1. With no Wi-Fi saved, the board starts a hotspot called **MiniLinux-Setup-XXXX**.
+2. Join it from your phone. The password is **`minilinux`**.
+3. The setup page opens by itself (or browse to **http://192.168.4.1**). Pick your Wi-Fi and type its password.
+4. The page shows the board's **IP address** and its **first root password**. Write both down.
+
+### 3. Log in
+
+```
+ssh root@<board-ip>          (or: ssh root@minilinux.local)
+```
+
+Use the first password; you'll be asked to choose your own right away. Any SSH app works:
+Windows Terminal, macOS/Linux terminal, Termius, PuTTY, JuiceSSH.
+
+To change Wi-Fi later, hold the **BOOT** button for 3 seconds and let go: the setup hotspot comes
+back. From the shell: `wifi scan`, `wifi connect "Name" password`, `wifi forget`.
+
+## What you can do
+
+```
+help                     all commands          apt list               all packages
+apt install nano htop    install packages      neofetch               system info with a logo
+nano notes.txt           edit a file           htop                   live CPU and memory
+lynx text.npr.org        browse the web        python                 Python 3 prompt
+wget URL                 download a file       snake                  play snake
+```
+
+### Packages (`apt`)
+
+Packages are built into the firmware; `apt install` switches them on.
+
+| Package | Command | What it does |
+|---|---|---|
+| `nano` | `nano FILE` | full-screen text editor (^O save, ^X exit, ^W search) |
+| `htop` | `htop` | live CPU, memory and task monitor |
+| `fastfetch` | `fastfetch` | system information with a logo |
+| `tree` | `tree [-a] [-L N]` | folders as a tree |
+| `iputils-ping` | `ping [-c N] HOST` | test if a host answers |
+| `curl` / `wget` | `curl [-o FILE] URL`, `wget URL` | fetch pages and files (HTTPS with certificate checks) |
+| `lynx` | `lynx [URL\|FILE]` | text web browser with numbered links |
+| `python3` | `python`, `python FILE` | Python 3 (MicroPython) |
+| `nmap` | `nmap [-p PORTS] HOST` | scan a host on **your own** network for open ports |
+| `net-tools` | `arp`, `netstat` | ARP table and connections |
+| `cowsay`, `sl`, `cmatrix`, `snake` | | for fun |
+
+### Python and hardware
+
+```python
+>>> import machine, time
+>>> for i in range(5):
+...     machine.led(0, 0, 40); time.sleep(0.3)   # the C6 DevKit's RGB LED blinks blue
+...     machine.led(False);    time.sleep(0.3)
+...
+>>> button = machine.Pin(9, machine.Pin.IN, machine.Pin.PULL_UP)   # BOOT button, 0 when pressed
+>>> open('hello.txt', 'w').write('hi from Python')
+```
+
+Modules: `math`, `random`, `json`, `re`, `time`, `os`, `sys`, `collections`, `struct`, `machine`
+and more (`help('modules')`). Pins the board needs (flash, serial console, USB) are protected.
+No `pip` or big libraries; scripts get up to 64 KB of memory.
+
+### Web browsing
+
+`lynx` shows pages as text: type a link's number and Enter to follow it, `g` opens a URL, `s`
+searches the web, Left goes back, `q` quits. `lynx -dump URL > page.txt` saves a page as text.
+
+## Boards
+
+| Board | Status | PlatformIO env |
+|---|---|---|
+| ESP32-C6 DevKit | ✅ tested on hardware | `esp32-c6` |
+| ESP32 (classic) | 🟡 builds, not tested on hardware yet | `esp32` |
+| ESP32-C3 / S2 / S3 | ⚪ configured, not built or tested yet | `esp32-c3`, `esp32-s2`, `esp32-s3` |
+| ESP8266 | ⚪ planned (telnet, reduced command set) | `esp8266` |
+
+## Build from source
+
+You need [PlatformIO](https://platformio.org) (`python -m pip install -U platformio`).
+
+```
+git clone https://github.com/Otraxdev/MiniLinux.git
+cd MiniLinux
+python -m platformio run -e esp32-c6 -t upload
+python -m platformio device monitor -e esp32-c6
+```
+
+- The toolchain goes to `C:/pio` (set in `platformio.ini`) to avoid Windows' 260-character path
+  limit; change `core_dir` on macOS/Linux if you like.
+- On Windows PCs with Smart App Control, [scripts/smart_app_control.py](scripts/smart_app_control.py)
+  avoids the toolchain's blocked unsigned helpers without changing any Windows setting.
+- Python lives in `lib/micropython`, generated from MicroPython's source by
+  [scripts/gen_micropython.py](scripts/gen_micropython.py). You only need that script if you
+  change the Python configuration.
+- Developer notes and architecture: [CLAUDE.md](CLAUDE.md).
+
+## Security
+
+MiniLinux gives a root shell over your network. Change the first password (you'll be asked to),
+and **never forward the board's port 22 to the internet**. Details and how to report a problem:
+[SECURITY.md](SECURITY.md).
+
+## Credits and license
+
+MiniLinux is MIT-licensed ([LICENSE](LICENSE)). It builds on
+[MicroPython](https://micropython.org) (MIT), [LibSSH-ESP32](https://github.com/ewpa/LibSSH-ESP32)
+(libssh, LGPL-2.1) and [Arduino-ESP32](https://github.com/espressif/arduino-esp32) /
+ESP-IDF. All commands, games and the text browser are original implementations.
