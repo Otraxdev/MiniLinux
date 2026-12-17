@@ -1719,7 +1719,7 @@ int cmd_docker(Context& ctx, int argc, char** argv) {
   if (!strcmp(sub, "rmi")) return cmd_rmi(ctx, argc, argv);
   if (!strcmp(sub, "info")) return cmd_info(ctx);
   if (!strcmp(sub, "version") || !strcmp(sub, "--version") || !strcmp(sub, "-v")) {
-    o.printf("Docker version %s (MiniLinux's own; runs MicroPython containers)\r\n", kVersion);
+    o.printf("Docker version %s (MiniLinux's own; runs MicroPython and WebAssembly containers)\r\n", kVersion);
     return 0;
   }
   if (!strcmp(sub, "exec") || !strcmp(sub, "attach") || !strcmp(sub, "commit") ||
