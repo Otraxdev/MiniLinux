@@ -12,6 +12,7 @@
 #include "term/tty.h"
 #include "users/auth.h"
 #include "vfs/vfs.h"
+#include "web/server.h"
 
 static StreamTty serial_tty(Serial);
 static Session serial_session(serial_tty);
@@ -25,6 +26,7 @@ static void log_to_serial(const char* line) { serial_session.notify(line); }
 static void background_services() {
   net::wifi().loop();
   ssh::server().loop();
+  web::server().loop();
 }
 
 void setup() {
@@ -75,6 +77,7 @@ static void run_ssh_session() {
 void loop() {
   serial_session.poll();
   net::wifi().loop();
+  web::server().loop();
   run_ssh_session();
   if (serial_session.closed()) {
     delay(300);

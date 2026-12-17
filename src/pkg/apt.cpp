@@ -33,6 +33,8 @@ static const Command kPython[] = {{"python", "Python 3 (MicroPython)", cmd_pytho
 static const Command kNmap[] = {{"nmap", "scan a host for open TCP ports", cmd_nmap}};
 static const Command kNetTools[] = {{"arp", "show the ARP cache (IP <-> MAC)", cmd_arp},
                                      {"netstat", "show connections and interfaces", cmd_netstat}};
+static const Command kHttpd[] = {{"httpd", "host a website from a folder", cmd_httpd}};
+static const Command kNetwatch[] = {{"netwatch", "watch your network (bettercap-style)", cmd_netwatch}};
 
 #define CMDS(x) x, sizeof(x) / sizeof(x[0])
 
@@ -47,6 +49,11 @@ static const Package kPackages[] = {
      CMDS(kCurl)},
     {"fastfetch", "1.0", "utils", "System information with a logo",
      "Shows the board, chip, memory, storage, network and more next to a logo.", CMDS(kFastfetch)},
+    {"httpd", "1.0", "web", "Host a website from the board",
+     "Serves a folder of files (.html, .css, .js, images) as a website to devices on your\n"
+     "Wi-Fi. Usage: httpd [DIR] (default /root/www), httpd stop, httpd status.\n"
+     "A folder without index.html shows a list of its files. Serves files only.",
+     CMDS(kHttpd)},
     {"htop", "1.0", "utils", "Interactive system monitor",
      "Live CPU, memory and storage bars plus a list of running tasks with their CPU use.\n"
      "Keys: q or F10 quit.",
@@ -79,6 +86,11 @@ static const Package kPackages[] = {
      "(PORTS: 22 | 22,80,443 | 1-1024; default common ports)\n"
      "Only scan hosts and networks you own or have permission to test.",
      CMDS(kNmap)},
+    {"netwatch", "1.0", "net", "Watch your own network (bettercap-style)",
+     "A bettercap-style monitor for your OWN network. net.probe scans the subnet for\n"
+     "devices, net.show lists them, net.watch warns if the gateway's MAC changes (the\n"
+     "sign of ARP spoofing). It only watches: no spoofing and no sniffing of traffic.",
+     CMDS(kNetwatch)},
     {"sl", "1.0", "games", "A train for when you mistype ls",
      "Animates a small steam train across the terminal.", CMDS(kSl)},
     {"snake", "1.0", "games", "Snake game",

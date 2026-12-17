@@ -18,3 +18,5 @@ int cmd_arp(Context&, int, char**);
 int cmd_netstat(Context&, int, char**);
 int cmd_lynx(Context&, int, char**);
 int cmd_python(Context&, int, char**);
+int cmd_httpd(Context&, int, char**);
+int cmd_netwatch(Context&, int, char**);
