@@ -1,11 +1,18 @@
 minilinux-packages 1
-serial 1
+serial 2
 package 2048
 version 1.0
 kind python
 summary slide and merge tiles to reach 2048
 command 2048 main.py
 file main.py 2736 a736616315ae5166ffccb35f2bf82cbbcbe6424ae023b40e6666646170943a2f
+end
+package bc
+version 1.0
+kind python
+summary calculator with variables and decimals
+command bc bc.py
+file bc.py 6877 97a61f02df66e6e60772033bdb18e9be7de20e3edd5a4a163bb9bf45fd695200
 end
 package calc
 version 1.0
@@ -14,12 +21,61 @@ summary calculator for expressions like (2+3)*4
 command calc main.py
 file main.py 3658 3076ce43fe18293f8211bae86080fb0df964f9adccc4ec79a00a3a20b16fdfed
 end
+package coreutils
+version 1.0
+kind python
+summary everyday file tools: head tail wc sort uniq cut seq du
+command head head.py
+command tail tail.py
+command wc wc.py
+command sort sort.py
+command uniq uniq.py
+command cut cut.py
+command seq seq.py
+command du du.py
+file cut.py 2060 5614c7d7660b2c6d5664ed82206ed2941dc149fb3596bc0efad9a4425a01f74f
+file du.py 1508 abd2c453f60ba500178056158b5559a72a41b29a1e84feb702ee58c70a385bff
+file head.py 1264 8c998fbe3d2df55e59809449ea4236b1da6fc4ba4d892e9a169249cf58d4814a
+file seq.py 956 c86702a5881ba61bc76d953c756a57cef2fff5f634f9c489b71cf7fd981bb294
+file sort.py 1479 176fd5f6eae203ad752d834c6a64e1c5040bcc43a22555ed3e253f86b52b7aed
+file tail.py 1388 a6c243e7b5e1e2fe03e89b05ff3ef9c15fb829aad9d5b03c5680dd241ebeaf81
+file uniq.py 1199 1935cd4ea100bd34c531e37d15d3d20bff67c15fe996f0117cd9734e295489eb
+file wc.py 1624 dd5ea67f020b3259d0af0d4bd35cf6e159a4d2e82e8e1d588321bcdf2a2e4aca
+end
 package dice
 version 1.0
 kind python
 summary roll dice or flip a coin
 command dice main.py
 file main.py 821 956a2d0f7b5c3a2f308feee21a9ba7f81c6108869fd389e91a0246382686eee2
+end
+package diffutils
+version 1.0
+kind python
+summary compare two files line by line
+command diff diff.py
+file diff.py 2516 333d0811083c696b614b1d95a05dc59e7d7ad059c036c373bbd9ca4a0b7b2486
+end
+package figlet
+version 1.0
+kind python
+summary big ASCII-art text banners
+command figlet figlet.py
+file figlet.py 2704 78a370abe627a15f4f8933e02578afa3b461ddbcaf1984333f385c48ef21e7f3
+end
+package findutils
+version 1.0
+kind python
+summary find files by name or type
+command find find.py
+file find.py 2590 0af2fa4747acc1649fd7569ad50d5fc00b48a63a68a1f74d09a979af9b92189d
+end
+package grep
+version 1.0
+kind python
+summary search files for lines matching a pattern
+command grep grep.py
+file grep.py 3200 10dba618a1335bdb68f8ed927de6a418c12c8b51817c7e3f14a52bbf2536f551
 end
 package guess
 version 1.0
@@ -35,6 +91,20 @@ summary guess the word letter by letter
 command hangman main.py
 file main.py 2152 2f616fddb8cc1ec75211e46b7d9a643801010b27d6b361e2b389c80f11962fa2
 end
+package jq
+version 1.0
+kind python
+summary pretty-print and query JSON files
+command jq jq.py
+file jq.py 8074 74b5c810cc79e9d1f852d7a3a0603454fd2e4d385025bf7266f9f001f6d41d6b
+end
+package less
+version 1.0
+kind python
+summary read long files page by page
+command less less.py
+file less.py 2407 77927e16eba6e2989026ece8545aa4a2a3a6df910fcaf9656c522e9bd7feb9b6
+end
 package minesweeper
 version 1.0
 kind python
@@ -42,12 +112,26 @@ summary find the mines on a small field
 command minesweeper main.py
 file main.py 2926 a8749be49f326055ac977ca82b18290d25045ab806af2113cc34ffb8f162137f
 end
+package ncal
+version 1.0
+kind python
+summary calendar for a month or a year
+command cal cal.py
+file cal.py 2442 7e15f5a3716a4b29391e2f5b322c9dbcc738673af31067eedd4588534f1fee8a
+end
 package quote
 version 1.0
 kind python
 summary a proverb to start the day
 command quote main.py
 file main.py 1144 3c363cfe7a98888f600a46e97f033ac7b1ff4ba117b0adcb3efbe30a336d1a89
+end
+package sed
+version 1.0
+kind python
+summary stream editor: find and replace in files
+command sed sed.py
+file sed.py 6020 2b55500689020b83e70ca79bb30b25313ce03f125c18b78d320d9a16e87b81b6
 end
 package stopwatch
 version 1.0
@@ -69,6 +153,13 @@ kind python
 summary a small to-do list
 command todo main.py
 file main.py 1514 b8ad19b5f84b308bd9c9ee6d1eb6b3364375c96eb4e578de798ec35d0f87887a
+end
+package xxd
+version 1.0
+kind python
+summary show a file as hex
+command xxd xxd.py
+file xxd.py 1839 87bd21dafd5a3d4d64c6b683c5bb59420d07c7dd0ee76d63ff92683ce32c47f1
 end
 package cmatrix
 version 1.0
