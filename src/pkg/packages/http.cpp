@@ -1,5 +1,6 @@
 #include "http.h"
 
+#include <memory>
 #include <HTTPClient.h>
 #include <NetworkClientSecure.h>
 
@@ -131,8 +132,9 @@ Result get(Context& ctx, const String& url, Print& sink, Progress progress, cons
     }
 
     bool https = cur.startsWith("https://");
-    NetworkClientSecure* secure = nullptr;
-    WiFiClient* plain = nullptr;
+    // Declared before `client`, so freed after it: ~HTTPClient still calls stop() on them.
+    std::unique_ptr<NetworkClientSecure> secure;
+    std::unique_ptr<WiFiClient> plain;
     HTTPClient client;
     client.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);  // we follow them ourselves
     client.useHTTP10(true);  // no chunked bodies: we read the raw stream
@@ -142,11 +144,11 @@ Result get(Context& ctx, const String& url, Print& sink, Progress progress, cons
     client.collectHeaders(keys, 2);
     bool ok;
     if (https) {
-      secure = new NetworkClientSecure();
+      secure.reset(new NetworkClientSecure());
       secure->setCACertBundle(kCaBundleStart, kCaBundleEnd - kCaBundleStart);
       ok = client.begin(*secure, cur);
     } else {
-      plain = new WiFiClient();
+      plain.reset(new WiFiClient());
       ok = client.begin(*plain, cur);
     }
 
@@ -205,8 +207,6 @@ Result get(Context& ctx, const String& url, Print& sink, Progress progress, cons
       }
     }
     client.end();
-    delete secure;
-    delete plain;
     if (!next.length()) return r;
     cur = next;  // follow the redirect
   }

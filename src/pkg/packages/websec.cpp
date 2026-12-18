@@ -10,6 +10,7 @@
 #include <NetworkClientSecure.h>
 #include <string.h>
 
+#include <memory>
 #include <vector>
 
 #include "../../shell/session.h"
@@ -38,8 +39,9 @@ struct Resp {
 Resp request(const String& url, const char* method, bool want_headers) {
   Resp r;
   bool https = url.startsWith("https://");
-  NetworkClientSecure* secure = nullptr;
-  NetworkClient* plain = nullptr;
+  // Declared before `client`, so freed after it: ~HTTPClient still calls stop() on them.
+  std::unique_ptr<NetworkClientSecure> secure;
+  std::unique_ptr<NetworkClient> plain;
   HTTPClient client;
   client.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   client.useHTTP10(true);
@@ -52,16 +54,14 @@ Resp request(const String& url, const char* method, bool want_headers) {
   if (want_headers) client.collectHeaders(keys, sizeof(keys) / sizeof(keys[0]));
   bool ok;
   if (https) {
-    secure = new NetworkClientSecure();
+    secure.reset(new NetworkClientSecure());
     secure->setCACertBundle(kCaBundleStart, kCaBundleEnd - kCaBundleStart);
     ok = client.begin(*secure, url);
   } else {
-    plain = new NetworkClient();
+    plain.reset(new NetworkClient());
     ok = client.begin(*plain, url);
   }
   if (!ok) {
-    delete secure;
-    delete plain;
     r.extra = "bad URL";
     return r;
   }
@@ -80,8 +80,6 @@ Resp request(const String& url, const char* method, bool want_headers) {
     }
   }
   client.end();
-  delete secure;
-  delete plain;
   return r;
 }
 
