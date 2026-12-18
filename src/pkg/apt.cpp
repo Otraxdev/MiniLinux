@@ -36,6 +36,24 @@ static const Command kNetTools[] = {{"arp", "show the ARP cache (IP <-> MAC)", c
 static const Command kHttpd[] = {{"httpd", "host a website from a folder", cmd_httpd}};
 static const Command kDocker[] = {{"docker", "run Python and WebAssembly apps in containers", cmd_docker}};
 static const Command kNetwatch[] = {{"netwatch", "watch your network (bettercap-style)", cmd_netwatch}};
+static const Command kTraceroute[] = {{"traceroute", "show the routers on the way to a host", cmd_traceroute}};
+static const Command kMtr[] = {{"mtr", "live traceroute + ping stats", cmd_mtr}};
+static const Command kDnsutils[] = {{"dig", "query DNS records", cmd_dig},
+                                    {"nslookup", "look up a name", cmd_nslookup},
+                                    {"host", "look up a name (short)", cmd_host}};
+static const Command kWhois[] = {{"whois", "who owns a domain or IP", cmd_whois}};
+static const Command kIproute2[] = {{"ip", "show addresses, links, routes, neighbours", cmd_ip}};
+static const Command kEthtool[] = {{"ethtool", "show the Wi-Fi link settings", cmd_ethtool}};
+static const Command kIperf3[] = {{"iperf3", "measure TCP throughput to an iperf3 server", cmd_iperf3}};
+static const Command kUnzip[] = {{"unzip", "extract a .zip archive", cmd_unzip}};
+static const Command kZip[] = {{"zip", "create a .zip archive (stored)", cmd_zip}};
+static const Command kRsync[] = {{"rsync", "copy/sync folders locally", cmd_rsync}};
+static const Command kGit[] = {{"git", "clone a GitHub repo snapshot", cmd_git}};
+static const Command kGobuster[] = {{"gobuster", "find paths on a web server", cmd_gobuster}};
+static const Command kNikto[] = {{"nikto", "check a web server for common issues", cmd_nikto}};
+static const Command kTcpdump[] = {{"tcpdump", "show Wi-Fi frame headers", cmd_tcpdump}};
+static const Command kTshark[] = {{"tshark", "show Wi-Fi frame headers", cmd_tshark}};
+static const Command kTmux[] = {{"tmux", "terminal multiplexer (sessions, windows)", cmd_tmux}};
 // vim and vim-colors provide the same commands; vim-colors switches the colours on.
 static const Command kVim[] = {{"vim", "vim-style modal text editor", cmd_vim},
                                {"vi", "vim-style modal text editor", cmd_vim}};
@@ -126,6 +144,58 @@ static const Package kPackages[] = {
      CMDS(kVim)},
     {"wget", "1.0", "web", "Download files from the web",
      "Saves a URL to a file in the current folder (or -O FILE).", CMDS(kWget)},
+    {"traceroute", "1.0", "net", "Show the routers on the way to a host",
+     "Sends ICMP echoes with a growing TTL and prints each router that replies.\n"
+     "traceroute HOST, -m MAXHOPS, -q PROBES, -w MS. Ctrl-C stops.", CMDS(kTraceroute)},
+    {"mtr", "1.0", "net", "Live traceroute with ping statistics",
+     "Combines traceroute and ping: a live table of every hop with loss% and\n"
+     "last/best/avg/worst round-trip times. mtr HOST. Ctrl-C stops.", CMDS(kMtr)},
+    {"dnsutils", "1.0", "net", "DNS lookup tools (dig, nslookup, host)",
+     "Ask the board's DNS resolver for records. dig [TYPE] NAME [+short] (A, AAAA,\n"
+     "NS, CNAME, MX, TXT, SOA, PTR); nslookup NAME; host NAME.", CMDS(kDnsutils)},
+    {"whois", "1.0", "net", "Who owns a domain or IP address",
+     "Looks up registration details over the whois protocol (TCP port 43), following\n"
+     "the referral from IANA to the registry that holds the record. whois DOMAIN|IP.", CMDS(kWhois)},
+    {"iproute2", "1.0", "net", "Show addresses, links, routes and neighbours (ip)",
+     "The ip command over the board's Wi-Fi: ip addr, ip link, ip route, ip neigh.\n"
+     "wlan0 is the Wi-Fi station, lo the loopback.", CMDS(kIproute2)},
+    {"ethtool", "1.0", "net", "Show the Wi-Fi link settings",
+     "ethtool [wlan0] shows whether the link is up and, for Wi-Fi, the SSID, channel,\n"
+     "signal strength and BSSID.", CMDS(kEthtool)},
+    {"iperf3", "1.0", "net", "Measure TCP throughput to an iperf3 server",
+     "iperf3 -c HOST [-p PORT] [-t SECS] [-R]. Runs a real test against a standard\n"
+     "`iperf3 -s` server: upload by default, download with -R. TCP only (no UDP).", CMDS(kIperf3)},
+    {"unzip", "1.0", "utils", "Extract .zip archives",
+     "unzip FILE.zip [-d DIR], or unzip -l FILE.zip to list. Handles stored and\n"
+     "deflated entries. Unsafe paths (../) are refused. No encrypted or zip64 archives.", CMDS(kUnzip)},
+    {"zip", "1.0", "utils", "Create .zip archives",
+     "zip [-r] OUT.zip FILE|DIR... Packs files into a .zip. Entries are stored (not\n"
+     "compressed), which any unzip can read. -r includes folders.", CMDS(kZip)},
+    {"rsync", "1.0", "utils", "Copy and sync folders (local only)",
+     "rsync [-a] [-v] [-n] [--delete] SRC... DEST on the board's own filesystem. No\n"
+     "remote host, daemon or ssh. Copies files that are missing or a different size.", CMDS(kRsync)},
+    {"git", "1.0", "admin", "Clone a snapshot of a public GitHub repo",
+     "git clone [-b BRANCH] OWNER/REPO|URL [DIR] downloads the branch as a .tar.gz and\n"
+     "unpacks it. A snapshot only: no .git history, so no commit/push/pull. git version.", CMDS(kGit)},
+    {"gobuster", "1.0", "security", "Find paths that exist on a web server",
+     "gobuster dir -u URL [-w WORDLIST]. Requests many paths and reports the ones that\n"
+     "exist (by status code), rate-limited. Only looks; never exploits. Scan only hosts\n"
+     "you are allowed to.", CMDS(kGobuster)},
+    {"nikto", "1.0", "security", "Check a web server for common issues",
+     "nikto -h URL. Flags sensitive paths (.git, .env, server-status...) and missing\n"
+     "security headers. Only looks; never exploits. Scan only hosts you are allowed to.", CMDS(kNikto)},
+    {"tcpdump", "1.0", "security", "Show Wi-Fi frame headers on the air",
+     "tcpdump [-c COUNT] [-a]. Shows 802.11 frame headers (type, addresses, length,\n"
+     "signal) on the current channel -- headers only, never payload. -a includes other\n"
+     "devices' data frames. Capture only where you are allowed to. Ctrl-C stops.", CMDS(kTcpdump)},
+    {"tshark", "1.0", "security", "Show Wi-Fi frame headers (tshark-style)",
+     "Like tcpdump with a numbered, columned layout. tshark [-c COUNT] [-a]. Headers\n"
+     "only, never payload. Capture only where you are allowed to.", CMDS(kTshark)},
+    {"tmux", "1.0", "utils", "Terminal multiplexer (sessions and windows)",
+     "Keeps named sessions and windows that persist in memory. Prefix Ctrl-b: c new\n"
+     "window, n/p switch, w list, d detach, & kill, ? help. One window is interactive at\n"
+     "a time (single terminal line); each keeps its own folder. tmux, tmux new -s NAME,\n"
+     "tmux ls, tmux attach -t NAME.", CMDS(kTmux)},
 };
 
 static std::vector<String> g_installed;

@@ -30,6 +30,8 @@ browser, Python, network tools and games.
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
 - 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
 - 🐳 **`docker`**: run Python apps and WebAssembly images from Docker Hub in containers (web servers too, with `-p`; several WebAssembly containers at once), in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
+- 🌐 **Network tools**: `traceroute`, `mtr`, `dig`/`nslookup`/`host`, `whois`, `iperf3`, `ip`, `ethtool`, plus `git clone`, `unzip`/`zip`, `rsync` and `tmux`
+- 🛡️ **Security tools** for your own/authorized hosts (look-only): `nmap`, `tcpdump`/`tshark` (frame headers), `gobuster`, `nikto`
 - 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, TCP `socket`s, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
@@ -128,12 +130,31 @@ the last one it accepted. A hacked website or GitHub account can't push code to 
 | `curl` / `wget` | `curl [-o FILE] URL`, `wget URL` | fetch pages and files (HTTPS with certificate checks) |
 | `lynx` | `lynx [URL\|FILE]` | text web browser with numbered links |
 | `python3` | `python`, `python FILE` | Python 3 (MicroPython) |
-| `nmap` | `nmap [-p PORTS] HOST` | scan a host on **your own** network for open ports |
 | `net-tools` | `arp`, `netstat` | ARP table and connections |
+| `iproute2` | `ip addr`, `ip route`, `ip link`, `ip neigh` | addresses, routes and the neighbour cache over Wi-Fi |
+| `ethtool` | `ethtool [wlan0]` | Wi-Fi link settings: SSID, channel, signal, BSSID |
+| `traceroute` | `traceroute HOST` | the routers on the way to a host (ICMP, growing TTL) |
+| `mtr` | `mtr HOST` | live traceroute + per-hop ping statistics |
+| `dnsutils` | `dig [TYPE] NAME`, `nslookup NAME`, `host NAME` | DNS lookups (A, AAAA, MX, TXT, NS, CNAME, SOA, PTR) |
+| `whois` | `whois DOMAIN\|IP` | who registered a domain or owns an IP (port 43, IANA referral) |
+| `iperf3` | `iperf3 -c HOST [-t N] [-R]` | TCP throughput to a real `iperf3 -s` server (up/down) |
 | `httpd` | `httpd [DIR]`, `httpd stop` | host a website (a folder of files) to devices on your Wi-Fi |
 | `docker` | `docker run hello-world`, `docker build`, `docker ps`... | run Python apps and WebAssembly images in containers ([below](#containers-docker)) |
+| `git` | `git clone OWNER/REPO [DIR]` | download a snapshot of a public GitHub repo (no history) |
+| `unzip` / `zip` | `unzip [-l] F.zip [-d DIR]`, `zip [-r] OUT.zip ...` | read and write `.zip` archives |
+| `rsync` | `rsync [-a] [-v] [-n] [--delete] SRC... DST` | copy/sync folders on the board (local only) |
+| `tmux` | `tmux`, `tmux ls`, `tmux attach -t NAME` | sessions and windows that persist; prefix `Ctrl-b` |
 | `netwatch` | `netwatch` → `net.probe`, `net.show`, `net.watch` | watch **your own** network: list devices, warn on ARP spoofing. No spoofing or sniffing. |
 | `cowsay`, `sl`, `cmatrix`, `snake` | | for fun |
+
+**Security tools** — for learning and for checking **your own or authorized** hosts and networks. They only look; they never try to break in, crack passwords or exploit anything.
+
+| Package | Command | What it does |
+|---|---|---|
+| `nmap` | `nmap [-p PORTS] HOST` | scan a host for open TCP ports |
+| `tcpdump` / `tshark` | `tcpdump [-c N] [-a]` | summarise 802.11 frame **headers** on your Wi-Fi channel (never payload) |
+| `gobuster` | `gobuster dir -u URL [-w LIST]` | find paths that exist on a web server (rate-limited) |
+| `nikto` | `nikto -h URL` | flag sensitive paths and missing security headers |
 
 **Online packages** (Python)
 
