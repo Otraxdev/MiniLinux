@@ -2083,7 +2083,7 @@ void Vim::scroll() {
 }
 
 uint8_t Vim::draw_line(int row, size_t ls, size_t ln, uint8_t st) {
-  char tmp[16];
+  char tmp[24];
   snprintf(tmp, sizeof(tmp), "\x1b[%d;1H", row + 1);
   out(tmp);
   if (numw_) {
@@ -2158,7 +2158,7 @@ void Vim::draw_rows(int row, size_t off, size_t ln, uint8_t st) {
       off = le + 1;
       ln++;
     } else {
-      char tmp[16];
+      char tmp[24];
       snprintf(tmp, sizeof(tmp), "\x1b[%d;1H", r + 1);
       out(tmp);
       out("\x1b[94m~\x1b[0m\x1b[K");
@@ -2233,7 +2233,7 @@ void Vim::draw() {
   full_ = false;
   line_dirty_ = false;
   draw_last_line();
-  char tmp[24];
+  char tmp[40];
   int row = (int)(cur_line_ - top_line_) + 1;
   int col = col_of(cur_) - leftcol_ + numw_ + 1;
   snprintf(tmp, sizeof(tmp), "\x1b[%d;%dH\x1b[?25h", row, imax(1, col));

@@ -23,3 +23,21 @@ int cmd_netwatch(Context&, int, char**);
 int cmd_vim(Context&, int, char**);  // vim and vim-colors
 int cmd_docker(Context&, int, char**);
 void docker_boot();  // at startup: restart containers made with --restart always
+int cmd_traceroute(Context&, int, char**);
+int cmd_mtr(Context&, int, char**);
+int cmd_dig(Context&, int, char**);
+int cmd_nslookup(Context&, int, char**);
+int cmd_host(Context&, int, char**);
+int cmd_whois(Context&, int, char**);
+int cmd_ip(Context&, int, char**);
+int cmd_ethtool(Context&, int, char**);
+int cmd_iperf3(Context&, int, char**);
+int cmd_unzip(Context&, int, char**);
+int cmd_zip(Context&, int, char**);
+int cmd_rsync(Context&, int, char**);
+int cmd_git(Context&, int, char**);
+int cmd_gobuster(Context&, int, char**);
+int cmd_nikto(Context&, int, char**);
+int cmd_tcpdump(Context&, int, char**);
+int cmd_tshark(Context&, int, char**);
+int cmd_tmux(Context&, int, char**);

@@ -2,7 +2,14 @@
 // (src/pkg/packages/wasi.cpp) as the board. Built and run by scripts/test_docker.py.
 //   wasi_test ROOT MODULE.wasm [ARGS...]   ROOT = folder the program sees as "/"
 // Environment for the program: the WASI_ENV variable, "K=V;K2=V2".
+// WASI_LISTEN=8080,9000: listening TCP sockets for the program (fd 4, 5, ...), as docker -p.
+// WASI_COPIES=N: runs N copies at once, each in its own thread, as several containers on
+// the board. Copy c has COPY=c in its environment and listens on each port + c.
+#include <arpa/inet.h>
 #include <dirent.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +21,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <thread>
 
 #include "../../src/pkg/packages/wasi.h"
 #include "wasm_export.h"
@@ -31,6 +39,8 @@ class PcHost : public wasi::Host {
       case EISDIR: return -wasi::kIsdir;
       case ENOTDIR: return -wasi::kNotdir;
       case ENOTEMPTY: return -wasi::kNotempty;
+      case EAGAIN: return -wasi::kAgain;
+      case EBADF: return -wasi::kBadf;
       default: return -wasi::kIo;
     }
   }
@@ -82,6 +92,27 @@ class PcHost : public wasi::Host {
   int rename(const std::string& a, const std::string& b) override {
     return ::rename(real(a).c_str(), real(b).c_str()) ? -err() : 0;
   }
+  int sock_accept(int h) override {
+    int c = accept4(h, nullptr, nullptr, SOCK_NONBLOCK);
+    return c < 0 ? err() : c;
+  }
+  int sock_recv(int h, uint8_t* b, size_t n) override {
+    ssize_t r = recv(h, b, n, 0);
+    return r < 0 ? err() : (int)r;
+  }
+  int sock_send(int h, const uint8_t* b, size_t n) override {
+    ssize_t r = send(h, b, n, MSG_NOSIGNAL);
+    return r < 0 ? err() : (int)r;
+  }
+  int sock_wait(int h, bool w, uint32_t ms) override {
+    pollfd p = {h, (short)(w ? POLLOUT : POLLIN), 0};
+    int r = poll(&p, 1, (int)ms);
+    return r < 0 ? err() : r > 0 ? 1 : 0;
+  }
+  int sock_shutdown(int h, bool r, bool w) override {
+    return shutdown(h, r && w ? SHUT_RDWR : r ? SHUT_RD : SHUT_WR) ? err() : 0;
+  }
+  void sock_close(int h) override { ::close(h); }
   bool list(const std::string& d, std::vector<std::pair<std::string, bool>>& out) override {
     DIR* dir = opendir(real(d).c_str());
     if (!dir) return false;
@@ -120,25 +151,71 @@ int main(int argc, char** argv) {
     fprintf(stderr, "init failed\n");
     return 2;
   }
-  wasi::Options opt;
+  wasi::Options base;
   std::string m = argv[2];
-  opt.args.push_back(m.substr(m.rfind('/') + 1));
-  for (int i = 3; i < argc; i++) opt.args.push_back(argv[i]);
+  base.args.push_back(m.substr(m.rfind('/') + 1));
+  for (int i = 3; i < argc; i++) base.args.push_back(argv[i]);
   if (const char* e = getenv("WASI_ENV")) {
     std::string s = e;
     size_t pos = 0;
     while (pos < s.size()) {
       size_t semi = s.find(';', pos);
       if (semi == std::string::npos) semi = s.size();
-      opt.env.push_back(s.substr(pos, semi - pos));
+      base.env.push_back(s.substr(pos, semi - pos));
       pos = semi + 1;
     }
   }
-  PcHost host(argv[1]);
-  std::string err;
-  int status = wasi::run(host, module.data(), (uint32_t)module.size(), opt, &err);
+  std::vector<int> ports;
+  if (const char* l = getenv("WASI_LISTEN")) {
+    std::string s = l;
+    size_t pos = 0;
+    while (pos < s.size()) {
+      size_t comma = s.find(',', pos);
+      if (comma == std::string::npos) comma = s.size();
+      ports.push_back(atoi(s.substr(pos, comma - pos).c_str()));
+      pos = comma + 1;
+    }
+  }
+  // Listening sockets on 127.0.0.1, as docker -p makes them on the board.
+  auto listen_on = [](int port) {
+    int fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
+    int on = 1;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+    sockaddr_in a = {};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(port);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(fd, (sockaddr*)&a, sizeof(a)) || listen(fd, 8)) {
+      perror("listen");
+      exit(2);
+    }
+    return fd;
+  };
+  int copies = getenv("WASI_COPIES") ? atoi(getenv("WASI_COPIES")) : 1;
+  if (copies < 1) copies = 1;
+  std::vector<int> status(copies, 0);
+  std::vector<std::thread> threads;
+  for (int c = 0; c < copies; c++) {
+    threads.emplace_back([&, c]() {
+      wasi::Options opt = base;  // each copy has its own module (WAMR reads it in place)
+      if (copies > 1) opt.env.push_back("COPY=" + std::to_string(c));
+      for (int port : ports) opt.listeners.push_back(listen_on(port + c));  // copy c: port + c
+      std::vector<uint8_t> mod = module;
+      PcHost host(argv[1]);
+      std::string err;
+      status[c] = wasi::run(host, mod.data(), (uint32_t)mod.size(), opt, &err);
+      if (status[c] < 0) fprintf(stderr, "error: %s\n", err.c_str());
+    });
+  }
+  for (auto& t : threads) t.join();
   fflush(stdout);
-  if (status < 0) fprintf(stderr, "error: %s\n", err.c_str());
+  int worst = 0;
+  for (int st : status) {
+    if (copies > 1) fprintf(stderr, "[copy status %d]\n", st);
+    if (st < 0) worst = -1;
+    else if (worst >= 0 && st > worst) worst = st;
+  }
+  int status_all = worst;
   wasm_runtime_destroy();
-  return status < 0 ? 125 : status;
+  return status_all < 0 ? 125 : status_all;
 }

@@ -6,18 +6,22 @@
 #include <lwip/sockets.h>
 #include <string.h>
 
+#include <atomic>
+
 #include "port/mlpy.h"
 
 namespace {
 
-// A program gets at most this many sockets: lwIP has 16 for the whole board, and SSH,
-// Wi-Fi setup and the web tools need some.
+// The Python program gets at most this many sockets (also limited by pysock::kBudget,
+// shared with WebAssembly containers).
 constexpr int kMaxSockets = 8;
+std::atomic<int> g_in_use{0};
 int g_fd[kMaxSockets] = {-1, -1, -1, -1, -1, -1, -1, -1};
 std::vector<pyrun::Port> g_ports;
 
 int fd_of(int h) { return (h >= 0 && h < kMaxSockets) ? g_fd[h] : -1; }
 
+// Stores fd (already counted with pysock::reserve) in a free slot; -1 if none.
 int take_slot(int fd) {
   for (int h = 0; h < kMaxSockets; h++)
     if (g_fd[h] < 0) {
@@ -25,6 +29,11 @@ int take_slot(int fd) {
       return h;
     }
   return -1;
+}
+
+void close_fd(int fd) {
+  close(fd);
+  pysock::release();
 }
 
 int neg_errno() { return -(errno ? errno : EIO); }
@@ -70,9 +79,20 @@ void begin(const std::vector<pyrun::Port>& ports) {
 void close_all() {
   for (int h = 0; h < kMaxSockets; h++)
     if (g_fd[h] >= 0) {
-      close(g_fd[h]);
+      close_fd(g_fd[h]);
       g_fd[h] = -1;
     }
+}
+
+bool reserve() {
+  int n = g_in_use.load();
+  while (n < kBudget)
+    if (g_in_use.compare_exchange_weak(n, n + 1)) return true;
+  return false;
+}
+
+void release() {
+  if (g_in_use.fetch_sub(1) <= 0) g_in_use.store(0);
 }
 
 int open_count() {
@@ -87,11 +107,16 @@ int open_count() {
 extern "C" {
 
 int mlpy_host_sock_open(void) {
+  if (!pysock::reserve()) return -EMFILE;
   int fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-  if (fd < 0) return neg_errno();
+  if (fd < 0) {
+    int e = neg_errno();
+    pysock::release();
+    return e;
+  }
   int h = take_slot(fd);
   if (h < 0) {
-    close(fd);
+    close_fd(fd);
     return -EMFILE;
   }
   int on = 1;
@@ -128,9 +153,13 @@ int mlpy_host_sock_accept(int h, char* ip, size_t ip_size, int* port) {
   socklen_t len = sizeof(a);
   int c = accept(fd, (struct sockaddr*)&a, &len);
   if (c < 0) return (errno == EWOULDBLOCK || errno == EAGAIN) ? -EAGAIN : neg_errno();
+  if (!pysock::reserve()) {
+    close(c);  // too many sockets open: this visitor's connection is dropped
+    return -EMFILE;
+  }
   int nh = take_slot(c);
   if (nh < 0) {
-    close(c);  // the program has too many open: this visitor's connection is dropped
+    close_fd(c);
     return -EMFILE;
   }
   non_blocking(c);
@@ -202,7 +231,7 @@ void mlpy_host_sock_nodelay(int h, int on) {
 void mlpy_host_sock_close(int h) {
   int fd = fd_of(h);
   if (fd < 0) return;
-  close(fd);
+  close_fd(fd);
   g_fd[h] = -1;
 }
 

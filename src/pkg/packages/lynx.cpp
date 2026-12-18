@@ -265,7 +265,7 @@ void Browser::draw() {
   }
 
   // Status line.
-  char pos[16];
+  char pos[24];
   snprintf(pos, sizeof(pos), "\x1b[%d;1H", rows_);
   frame += pos;
   String s;
@@ -359,7 +359,7 @@ void Browser::build_link_lines() {
   std::string text;
   if (page_.links.empty()) text = "This page has no links.";
   for (size_t i = 0; i < page_.links.size(); i++) {
-    char n[12];
+    char n[16];
     snprintf(n, sizeof(n), "[%u] ", (unsigned)(i + 1));
     text += n;
     text += page_.links[i].c_str();
