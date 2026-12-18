@@ -48,6 +48,11 @@
           frame headers, never the contents. Use them only where you are allowed to.</li>
       <li><b>docker 1.2.</b> Up to 4 WebAssembly containers run at once next to one Python
           container, and WebAssembly programs can be web servers with <code>-p</code>.</li>
+      <li><b>Fix: crash after downloads.</b> Now and then the board restarted after a download
+          (<code>apt</code>, <code>curl</code>, <code>wget</code>, <code>lynx</code>,
+          <code>docker</code>). Updating is recommended.</li>
+      <li><b>Fix: <code>docker pull</code>.</b> Images from Docker Hub failed with "the layer was
+          cut short".</li>
     </ul>
   </div>
 
