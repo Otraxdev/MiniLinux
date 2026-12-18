@@ -1,6 +1,6 @@
 {
   "name": "MiniLinux",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "home_assistant_domain": "",
   "new_install_prompt_erase": true,
   "builds": [

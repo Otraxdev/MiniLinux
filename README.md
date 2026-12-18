@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="MiniLinux: a Linux-like shell for ESP32 boards, over SSH" width="100%">
-</p>
-
-<p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Board: ESP32-C6" src="https://img.shields.io/badge/board-ESP32--C6%20%7C%20ESP32-blue">
   <img alt="Built with PlatformIO" src="https://img.shields.io/badge/built%20with-PlatformIO-orange">

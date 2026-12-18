@@ -9,7 +9,6 @@
     body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
            background: #0b1220; color: #e2e8f0; }
     main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
-    img.banner { width: 100%; border-radius: 16px; }
     h1 { font-size: 28px; margin: 28px 0 4px; }
     .sub { color: #94a3b8; margin: 0 0 8px; }
     .card { background: #111a2b; border: 1px solid #1f2a3d; border-radius: 14px; padding: 18px 22px; margin: 20px 0; }
@@ -27,7 +26,6 @@
 </head>
 <body>
 <main>
-  <img class="banner" src="../banner.svg" alt="MiniLinux">
   <h1>Changelog</h1>
   <p class="sub">What's new in each version of MiniLinux. Newest first.</p>
   <p class="nav"><a href="../flash/">Install or update</a> ·
@@ -35,7 +33,24 @@
      <a href="https://github.com/Otraxdev/MiniLinux">Source code</a></p>
 
   <div class="card">
-    <h2>0.2.5 <span class="tag">latest</span> <span class="date">18 Dec 2026</span></h2>
+    <h2>0.2.6 <span class="tag">latest</span> <span class="date">18 Dec 2026</span></h2>
+    <ul>
+      <li><b>Network tools.</b> <code>traceroute</code>, <code>mtr</code>, <code>dnsutils</code>
+          (<code>dig</code>, <code>nslookup</code>, <code>host</code>), <code>whois</code>,
+          <code>iproute2</code> (<code>ip</code>), <code>ethtool</code> and <code>iperf3</code>.</li>
+      <li><b>Files and terminal.</b> <code>git clone</code> (a snapshot of a public GitHub repo,
+          no history), <code>zip</code>, <code>unzip</code>, <code>rsync</code> (local folders)
+          and <code>tmux</code>.</li>
+      <li><b>Checking your own network.</b> <code>gobuster</code> and <code>nikto</code> look at a
+          web server without attacking it; <code>tcpdump</code> and <code>tshark</code> show Wi-Fi
+          frame headers, never the contents. Use them only where you are allowed to.</li>
+      <li><b>docker 1.2.</b> Up to 4 WebAssembly containers run at once next to one Python
+          container, and WebAssembly programs can be web servers with <code>-p</code>.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>0.2.5 <span class="date">18 Dec 2026</span></h2>
     <ul>
       <li><b>Web servers in containers.</b> <code>docker run -d -p 8080:80 hello-web</code> starts
           a small web server for the files in <code>/www</code>; open
