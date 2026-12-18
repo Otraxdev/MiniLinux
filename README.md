@@ -15,22 +15,18 @@ browser, Python, network tools and games.
 > and feels like Linux. Every command and "package" is our own implementation (Python is
 > [MicroPython](https://micropython.org)).
 
-<p align="center">
-  <img src="docs/terminal.svg" alt="A MiniLinux SSH session: uname, apt install python3, Python controlling the LED, free, ls" width="760">
-</p>
-
 ## Features
 
-- 🔐 **SSH login** with a random first password, forced password change, hashed passwords and login rate limits
-- 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
-- 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
-- 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
-- 🐳 **`docker`**: run Python apps and WebAssembly images from Docker Hub in containers (web servers too, with `-p`; several WebAssembly containers at once), in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
-- 🌐 **Network tools**: `traceroute`, `mtr`, `dig`/`nslookup`/`host`, `whois`, `iperf3`, `ip`, `ethtool`, plus `git clone`, `unzip`/`zip`, `rsync` and `tmux`
-- 🛡️ **Security tools** for your own/authorized hosts (look-only): `nmap`, `tcpdump`/`tshark` (frame headers), `gobuster`, `nikto`
-- 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, TCP `socket`s, and a `machine` module for pins, PWM, ADC and the RGB LED
-- 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
-- 🧰 Tab completion, command history, Ctrl-C, full-screen programs
+- **SSH login** with a random first password, forced password change, hashed passwords and login rate limits
+- **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
+- **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
+- **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
+- **`docker`**: run Python apps and WebAssembly images from Docker Hub in containers (web servers too, with `-p`; several WebAssembly containers at once), in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
+- **Network tools**: `traceroute`, `mtr`, `dig`/`nslookup`/`host`, `whois`, `iperf3`, `ip`, `ethtool`, plus `git clone`, `unzip`/`zip`, `rsync` and `tmux`
+- **Security tools** for your own/authorized hosts (look-only): `nmap`, `tcpdump`/`tshark` (frame headers), `gobuster`, `nikto`
+- **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, TCP `socket`s, and a `machine` module for pins, PWM, ADC and the RGB LED
+- **Text web browser** (`lynx`) with numbered links, search and HTTPS
+- Tab completion, command history, Ctrl-C, full-screen programs
 
 ## Quick start (no programming needed)
 
