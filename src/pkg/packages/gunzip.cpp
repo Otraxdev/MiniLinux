@@ -68,6 +68,17 @@ bool Gunzip::header(const uint8_t*& d, size_t& n) {
   return true;
 }
 
+// The compressed data ended. The ROM's tinfl (miniz 9.1.15) reads ahead and does not give the
+// extra bytes back: whole bytes still in its bit buffer are the start of the trailer.
+void Gunzip::end_of_data() {
+  auto* inf = (tinfl_decompressor*)inflator_;
+  uint32_t bits = inf->m_num_bits;
+  uint64_t buf = (uint64_t)inf->m_bit_buf >> (bits & 7);  // the rest of the last data byte
+  for (bits /= 8; bits > 0 && trailer_fill_ < 8; bits--, buf >>= 8)
+    trailer_[trailer_fill_++] = (uint8_t)buf;
+  state_ = kTrailer;
+}
+
 bool Gunzip::feed(const uint8_t* d, size_t n) {
   if (!ready()) return fail("not enough memory to unpack");
   while (n > 0) {
@@ -87,7 +98,7 @@ bool Gunzip::feed(const uint8_t* d, size_t n) {
           dict_pos_ = (dict_pos_ + avail) & (TINFL_LZ_DICT_SIZE - 1);
         }
         if (st < 0) return fail("broken compressed data");
-        if (st == TINFL_STATUS_DONE) state_ = kTrailer;
+        if (st == TINFL_STATUS_DONE) end_of_data();
         else if (st == TINFL_STATUS_NEEDS_MORE_INPUT && n == 0) return true;
         break;
       }
@@ -121,7 +132,7 @@ bool Gunzip::feed(const uint8_t* d, size_t n) {
       }
       if (st < 0) return fail("broken compressed data");
       if (st == TINFL_STATUS_DONE) {
-        state_ = kTrailer;
+        end_of_data();
         break;
       }
       if (st != TINFL_STATUS_HAS_MORE_OUTPUT) break;

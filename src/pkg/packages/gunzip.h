@@ -26,6 +26,7 @@ class Gunzip {
  private:
   enum State { kHeader, kData, kTrailer, kDone, kFailed };
   bool fail(const char* why);
+  void end_of_data();
   bool header(const uint8_t*& d, size_t& n);
   State state_ = kHeader;
   std::string head_;  // header bytes until the whole header is in

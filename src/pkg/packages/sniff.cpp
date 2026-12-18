@@ -176,8 +176,9 @@ int run_sniff(Context& ctx, int argc, char** argv, bool tshark) {
       if (f.has_a2) mac_str(a2, f.a2);
       const char* kind = f.ftype == 0 ? mgmt_name(f.fsub) : f.ftype == 1 ? ctrl_name(f.fsub)
                                                                          : data_name(f.fsub);
+      shown++;
       if (tshark)
-        o.printf("%5d %s  %-10s %s > %s  len=%u  %ddBm ch%u", ++shown, ts, kind, a2, a1, f.len,
+        o.printf("%5d %s  %-10s %s > %s  len=%u  %ddBm ch%u", shown, ts, kind, a2, a1, f.len,
                  f.rssi, f.channel);
       else
         o.printf("%s %-10s %s > %s len %u %ddBm ch%u", ts, kind, a2, a1, f.len, f.rssi, f.channel);
