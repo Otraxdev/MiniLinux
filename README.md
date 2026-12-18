@@ -19,10 +19,6 @@ browser, Python, network tools and games.
 > and feels like Linux. Every command and "package" is our own implementation (Python is
 > [MicroPython](https://micropython.org)).
 
-<p align="center">
-  <img src="docs/terminal.svg" alt="A MiniLinux SSH session: uname, apt install python3, Python controlling the LED, free, ls" width="760">
-</p>
-
 ## Features
 
 - 🔐 **SSH login** with a random first password, forced password change, hashed passwords and login rate limits
