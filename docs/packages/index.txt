@@ -1,5 +1,5 @@
 minilinux-packages 1
-serial 5
+serial 6
 package 2048
 version 1.0
 kind python
@@ -176,15 +176,35 @@ version 1.0
 kind builtin
 summary Fetch web pages and files (http, https)
 end
+package dnsutils
+version 1.0
+kind builtin
+summary DNS lookup tools (dig, nslookup, host)
+end
 package docker
-version 1.1
+version 1.2
 kind builtin
 summary Run Python and WebAssembly apps in containers (Docker-style)
+end
+package ethtool
+version 1.0
+kind builtin
+summary Show the Wi-Fi link settings
 end
 package fastfetch
 version 1.0
 kind builtin
 summary System information with a logo
+end
+package git
+version 1.0
+kind builtin
+summary Clone a snapshot of a public GitHub repo
+end
+package gobuster
+version 1.0
+kind builtin
+summary Find paths that exist on a web server
 end
 package htop
 version 1.0
@@ -196,6 +216,16 @@ version 1.0
 kind builtin
 summary Host a website from the board
 end
+package iperf3
+version 1.0
+kind builtin
+summary Measure TCP throughput to an iperf3 server
+end
+package iproute2
+version 1.0
+kind builtin
+summary Show addresses, links, routes and neighbours (ip)
+end
 package iputils-ping
 version 1.0
 kind builtin
@@ -205,6 +235,11 @@ package lynx
 version 1.0
 kind builtin
 summary Text-mode web browser
+end
+package mtr
+version 1.0
+kind builtin
+summary Live traceroute with ping statistics
 end
 package nano
 version 1.0
@@ -221,6 +256,11 @@ version 1.0
 kind builtin
 summary Watch your own network (bettercap-style)
 end
+package nikto
+version 1.0
+kind builtin
+summary Check a web server for common issues
+end
 package nmap
 version 1.0
 kind builtin
@@ -230,6 +270,11 @@ package python3
 version 1.29.0
 kind builtin
 summary Python 3 language (MicroPython)
+end
+package rsync
+version 1.0
+kind builtin
+summary Copy and sync folders (local only)
 end
 package sl
 version 1.0
@@ -241,10 +286,35 @@ version 1.0
 kind builtin
 summary Snake game
 end
+package tcpdump
+version 1.0
+kind builtin
+summary Show Wi-Fi frame headers on the air
+end
+package tmux
+version 1.0
+kind builtin
+summary Terminal multiplexer (sessions and windows)
+end
+package traceroute
+version 1.0
+kind builtin
+summary Show the routers on the way to a host
+end
 package tree
 version 1.0
 kind builtin
 summary List folders as a tree
+end
+package tshark
+version 1.0
+kind builtin
+summary Show Wi-Fi frame headers (tshark-style)
+end
+package unzip
+version 1.0
+kind builtin
+summary Extract .zip archives
 end
 package vim
 version 1.0
@@ -260,4 +330,14 @@ package wget
 version 1.0
 kind builtin
 summary Download files from the web
+end
+package whois
+version 1.0
+kind builtin
+summary Who owns a domain or IP address
+end
+package zip
+version 1.0
+kind builtin
+summary Create .zip archives
 end
