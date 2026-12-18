@@ -29,7 +29,7 @@ browser, Python, network tools and games.
 - 📶 **Phone-friendly Wi-Fi setup**: a setup hotspot with a captive portal, then `minilinux.local`
 - 🗂️ **Real files** that survive a reboot: `ls cd cat cp mv rm mkdir tree df`, `/proc` with live chip info, `>` and `>>` redirects
 - 📦 **`apt`** with installable packages: `nano`, `vim` (and `vim-colors` with code colours), `htop`, `fastfetch`, `curl`, `wget`, `lynx`, `ping`, `nmap`, `grep`, `sed`, `jq`, `httpd` (host a website), `netwatch` (watch your network), and more
-- 🐳 **`docker`**: run Python apps (web servers too, with `-p`) and WebAssembly images from Docker Hub in containers, in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
+- 🐳 **`docker`**: run Python apps and WebAssembly images from Docker Hub in containers (web servers too, with `-p`; several WebAssembly containers at once), in the background, with `docker build`, `pull`, `ps`, `logs`, `stop`
 - 🐍 **Python 3** (MicroPython 1.29): a `>>>` prompt, scripts, files, TCP `socket`s, and a `machine` module for pins, PWM, ADC and the RGB LED
 - 🌐 **Text web browser** (`lynx`) with numbered links, search and HTTPS
 - 🧰 Tab completion, command history, Ctrl-C, full-screen programs
@@ -253,7 +253,7 @@ while True:
     c.close()
 ```
 
-One request is handled at a time and a program can have 8 sockets open. Port 22 is the
+One request is handled at a time, and all containers together can have 8 sockets open. Port 22 is the
 board's SSH login and can't be published. Sockets are plain TCP: no HTTPS server.
 
 **WebAssembly images from Docker Hub.** `docker pull` and `docker run` download images built
@@ -267,7 +267,8 @@ docker run wasmedge/example-wasi hello there    # arguments go to the program
 
 - They run in [WAMR](https://github.com/bytecodealliance/wasm-micro-runtime)'s interpreter with
   MiniLinux's own WASI layer: output, keyboard input, files inside the container (and `-v`
-  folders), the clock, random numbers, `-e` variables and arguments. No network sockets yet.
+  folders), the clock, random numbers, `-e` variables and arguments, and network sockets for
+  web servers (below).
 - Layers are unpacked while they download and checked against their sha256 digest. Debug
   information is removed from `.wasm` files, which often makes them 20 times smaller.
 - **Memory:** most Docker Hub programs ask for 1 MB or more of memory at start. That needs an
@@ -282,12 +283,47 @@ docker run wasmedge/example-wasi hello there    # arguments go to the program
 - Only public Docker Hub images (no login, no other registries), WASI preview 1 (`wasm32-wasip1`,
   not components), no threads.
 
-**Limits:** one container runs at a time, because the board has memory for one program. While a
-container runs in the background, `python` and the Python packages (`grep`, `head`...) say
-they are busy: `docker stop` it first. Dockerfiles support `FROM python`, `FROM scratch` or one of
+**Several WebAssembly containers at once.** Up to 4 WebAssembly containers run at the same time,
+each in a task of its own, beside one Python container. They share the processor and the memory:
+`docker run` says when there is not enough memory left for one more.
+
+```
+docker run -d --name api -p 8081:80 myapi
+docker run -d --name site -p 8082:80 mysite
+docker ps                          # both Up
+```
+
+**WebAssembly web servers.** WASI preview 1 programs can't open a listening socket themselves,
+so `docker run -p 8080:80` opens the board's port 8080 and gives it to the program, already
+listening, as file descriptor 4 (like systemd socket activation: `LISTEN_FDS=1` and
+`LISTEN_FDS_FIRST_FD=4` are in its environment; with two `-p`, ports get 4 and 5). The program
+accepts connections on it and reads and writes them:
+
+```c
+// C (wasi-sdk or zig cc -target wasm32-wasi)
+int c = accept(4, NULL, NULL);
+read(c, buf, sizeof buf);
+write(c, reply, len);
+close(c);
+```
+
+```rust
+// Rust (wasm32-wasip1)
+use std::os::wasi::io::FromRawFd;
+let listener = unsafe { std::net::TcpListener::from_raw_fd(4) };
+for stream in listener.incoming() { /* ... */ }
+```
+
+The container port (`:80`) is only for show: the program uses whatever it is given at fd 4.
+Outgoing connections (a WebAssembly program connecting to another server) are not possible in
+WASI preview 1.
+
+**Limits:** one Python container runs at a time, because MicroPython has one interpreter; up to 4
+WebAssembly containers run beside it. While a Python container runs in the background, `python`
+and the Python packages (`grep`, `head`...) say they are busy: `docker stop` it first. One
+container at a time can be attached to a terminal. Dockerfiles support `FROM python`, `FROM scratch` or one of
 your images, plus `COPY`/`ADD`, `WORKDIR`, `ENV`, `CMD` and `ENTRYPOINT`; `RUN` is skipped (there
-is no shell inside images). WebAssembly programs have no network sockets yet, so `-p` is for
-Python containers. A container keeps its
+is no shell inside images). A container keeps its
 files apart from the rest of the board, but it is not a security sandbox: only run code you trust.
 
 ## Boards
@@ -334,7 +370,7 @@ For the maintainer (needs the signing key):
    ```
 2. Test it: `python -m unittest scripts/test_packages.py`
    (`python -m unittest scripts/test_docker.py` tests docker's Dockerfile reader and its Docker
-   Hub code with g++)
+   Hub code with g++; with `WAMR_DIR` and zig it also runs WebAssembly web servers on the PC)
 3. Sign and build the website files: `python scripts/pkg_publish.py` (asks for the key's
    passphrase), then commit and push `docs/packages/`.
 

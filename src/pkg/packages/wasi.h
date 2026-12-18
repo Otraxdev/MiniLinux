@@ -1,6 +1,7 @@
 #pragma once
 // WASI preview 1 ("wasi_snapshot_preview1") for WAMR: the system calls a WebAssembly
-// program uses for output, input, files, the clock, random numbers and exit.
+// program uses for output, input, files, network sockets, the clock, random numbers and exit.
+// Several programs can run at once, each in its own task with its own Host.
 // No board code: the board (wasm.cpp) and the PC test (scripts/docker_test/wasi_test.cpp)
 // each give a Host, which sees only paths inside the container ("/data/x.txt").
 #include <stddef.h>
@@ -11,6 +12,13 @@
 #include <vector>
 
 namespace wasi {
+
+// WASI errno values used here
+enum : uint16_t {
+  kSuccess = 0, kAgain = 6, kBadf = 8, kExist = 20, kFault = 21, kInval = 28, kIo = 29, kIsdir = 31,
+  kMfile = 33, kNoent = 44, kNospc = 51, kNosys = 52, kNotdir = 54, kNotempty = 55,
+  kNotsup = 58, kSpipe = 70, kNotcapable = 76,
+};
 
 struct Stat {
   bool exists = false;
@@ -45,20 +53,30 @@ class Host {
   virtual int rename(const std::string& from, const std::string& to) = 0;
   // (name, is folder) for each entry; false if it is not a folder.
   virtual bool list(const std::string& dir, std::vector<std::pair<std::string, bool>>& out) = 0;
+
+  // Network: TCP sockets the host opened for the program (Options::listeners) and the
+  // connections accepted on them. Nothing here waits: -kAgain when it would.
+  virtual int sock_accept(int /*h*/) { return -kNotsup; }  // new handle, or -errno
+  virtual int sock_recv(int /*h*/, uint8_t* /*buf*/, size_t /*n*/) { return -kNotsup; }  // 0 = closed
+  virtual int sock_send(int /*h*/, const uint8_t* /*buf*/, size_t /*n*/) { return -kNotsup; }
+  // Waits up to ms until h can be read (or accepted on) / written: 1 ready, 0 not yet, -errno.
+  virtual int sock_wait(int /*h*/, bool /*write*/, uint32_t /*ms*/) { return -kNotsup; }
+  virtual int sock_shutdown(int /*h*/, bool /*read*/, bool /*write*/) { return -kNotsup; }
+  virtual void sock_close(int /*h*/) {}
 };
 
-// WASI errno values used here
-enum : uint16_t {
-  kSuccess = 0, kBadf = 8, kExist = 20, kFault = 21, kInval = 28, kIo = 29, kIsdir = 31,
-  kMfile = 33, kNoent = 44, kNospc = 51, kNosys = 52, kNotdir = 54, kNotempty = 55,
-  kNotsup = 58, kSpipe = 70, kNotcapable = 76,
-};
 
 struct Options {
   std::vector<std::string> args;  // args[0] = program name
   std::vector<std::string> env;   // KEY=VALUE
   uint32_t stack_size = 16 * 1024;  // WebAssembly operand/call stack
+  // Listening sockets (host handles) the program gets as file descriptors 4, 5, ...
+  // (3 is "/"). LISTEN_FDS and LISTEN_FDS_FIRST_FD in its environment say so.
+  std::vector<int> listeners;
 };
+
+// First file descriptor of Options::listeners.
+constexpr int kFirstListener = 4;
 
 // Registers the WASI functions with WAMR. Call once after wasm_runtime_full_init().
 bool register_natives();

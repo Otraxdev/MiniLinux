@@ -5,7 +5,8 @@
 // WebAssembly (.wasm) program, which can come from Docker Hub (docker pull, registry.cpp).
 // A container is a copy of that folder that its program sees as "/", with its own
 // environment variables and a log. Containers run attached to the terminal or in the
-// background (-d), one at a time, because the board has room for one program.
+// background (-d). One Python container runs at a time (MicroPython has one interpreter);
+// up to wasmrun::kMaxRunning WebAssembly containers run beside it, each in its own task.
 //
 //   /var/lib/docker/images/<name:tag>/{config,rootfs/}   ("user/app" is stored as "user+app")
 //   /var/lib/docker/containers/<name>/{config,rootfs/,log,log.old}
@@ -35,7 +36,7 @@ namespace {
 
 namespace df = dockerfile;
 
-const char kVersion[] = "1.1";
+const char kVersion[] = "1.2";
 const char kImages[] = "/var/lib/docker/images";
 const char kContainers[] = "/var/lib/docker/containers";
 const char kTmp[] = "/var/lib/docker/tmp";
@@ -391,9 +392,14 @@ void sync_state() {
     if (c.state != "running") continue;
     if (bg && c.name == pyrun::background_owner()) continue;
     if (pyrun::busy() && !bg && c.name == pyrun::busy_owner()) continue;  // attached elsewhere
+    if (wasmrun::running(c.name)) continue;
     c.state = "exited";
-    c.exit_code = (!bg && c.name == pyrun::background_last_owner()) ? pyrun::background_last_status()
-                                                                   : 255;  // board restarted
+    int wasm_status = wasmrun::last_status(c.name);
+    if (wasm_status >= 0)
+      c.exit_code = wasm_status;
+    else
+      c.exit_code = (!bg && c.name == pyrun::background_last_owner()) ? pyrun::background_last_status()
+                                                                     : 255;  // board restarted
     c.finished = now_epoch();
     if (c.auto_remove) {
       remove_path(container_dir(c.name));
@@ -405,10 +411,14 @@ void sync_state() {
 
 bool is_running(const Container& c) {
   return (pyrun::background_running() && c.name == pyrun::background_owner()) ||
-         (pyrun::busy() && c.name == pyrun::busy_owner());
+         (pyrun::busy() && c.name == pyrun::busy_owner()) || wasmrun::running(c.name);
 }
 
 String status_text(const Container& c) {
+  if (wasmrun::running(c.name)) {
+    if (wasmrun::attached(c.name)) return "Up (attached)";
+    return "Up " + duration((millis() - wasmrun::started_ms(c.name)) / 1000);
+  }
   if (is_running(c)) {
     if (pyrun::background_running() && c.name == pyrun::background_owner())
       return "Up " + duration((millis() - pyrun::background_started_ms()) / 1000);
@@ -764,11 +774,21 @@ pyrun::Job make_job(const Container& c) {
   return job;
 }
 
-bool python_free(Tty& o) {
+// True for a container whose program is WebAssembly (runs in wasmrun, not pyrun).
+bool is_wasm(const Container& c) {
+  std::vector<std::string> cmd, args;
+  for (auto& a : c.cmd) cmd.push_back(D(a));
+  return df::wasm_args(cmd, args);
+}
+
+// Is there room to start c? WebAssembly containers check in wasmrun (several at once);
+// a Python container needs the one interpreter.
+bool can_start(Tty& o, const Container& c) {
+  if (is_wasm(c)) return true;
   if (!pyrun::busy()) return true;
   if (pyrun::background_running())
-    o.printf("docker: container '%s' is already running. This board has room for one running\r\n"
-             "container at a time: docker stop %s first.\r\n",
+    o.printf("docker: Python container '%s' is already running. One Python container runs at a\r\n"
+             "time (WebAssembly ones run beside it): docker stop %s first.\r\n",
              pyrun::background_owner().c_str(), pyrun::background_owner().c_str());
   else
     o.print("docker: Python is in use in another session; try again when it ends.\r\n");
@@ -782,7 +802,7 @@ int start_attached(Context& ctx, Container& c) {
   c.state = "running";
   save_container(c);
   String err;
-  int status = pyrun::run_attached(ctx, job, &err);
+  int status = is_wasm(c) ? wasmrun::run_attached(ctx, job, &err) : pyrun::run_attached(ctx, job, &err);
   if (status < 0) {
     ctx.out.printf("docker: could not start container %s: %s\r\n", c.name.c_str(), err.c_str());
     c.state = "exited";
@@ -802,14 +822,15 @@ int start_attached(Context& ctx, Container& c) {
 
 bool start_background(Tty& o, Container& c) {
   pyrun::Job job = make_job(c);
-  if (job.args.empty()) {
+  if (job.args.empty() && !is_wasm(c)) {
     o.printf("docker: container %s runs the >>> prompt, which needs a terminal: use -it, not -d\r\n",
              c.name.c_str());
     return false;
   }
   job.max_heap = c.memory ? c.memory : kBackgroundMemory;
   String err;
-  if (!pyrun::start_background(job, &err)) {
+  bool ok = is_wasm(c) ? wasmrun::start_background(job, &err) : pyrun::start_background(job, &err);
+  if (!ok) {
     o.printf("docker: could not start container %s: %s\r\n", c.name.c_str(), err.c_str());
     return false;
   }
@@ -823,7 +844,8 @@ void usage(Tty& o) {
   o.print(
       "Usage:  docker COMMAND\r\n\r\n"
       "MiniLinux's own small container tool. Containers run Python or WebAssembly (.wasm)\r\n"
-      "programs, each in a folder of its own; one container runs at a time.\r\n\r\n"
+      "programs, each in a folder of its own. One Python container runs at a time; up to\r\n"
+      "4 WebAssembly containers run beside it.\r\n\r\n"
       "Commands:\r\n"
       "  run [OPTIONS] IMAGE [CMD...]   create a container and start it\r\n"
       "      -d  in the background     -it  attached (the default; Ctrl-C stops it)\r\n"
@@ -1071,13 +1093,6 @@ bool create_container(Context& ctx, const RunOptions& r, Container& c) {
     o.printf("docker: %s\r\n", err.c_str());
     return false;
   }
-  if (!r.ports.empty()) {
-    std::vector<std::string> cmd, wa;
-    for (auto& a : c.cmd) cmd.push_back(D(a));
-    if (df::wasm_args(cmd, wa))
-      o.print("docker: note: WebAssembly programs have no network sockets yet; -p works for\r\n"
-              "Python containers (e.g. hello-web).\r\n");
-  }
   c.workdir = r.workdir.length() ? r.workdir : im.workdir;
   c.env = im.env;
   add_env(c.env, "HOSTNAME", c.id);
@@ -1110,9 +1125,12 @@ int cmd_run(Context& ctx, int argc, char** argv) {
   RunOptions r;
   if (!parse_run(o, argc, argv, 2, r)) return 125;
   sync_state();
-  if (!python_free(o)) return 125;
   Container c;
   if (!create_container(ctx, r, c)) return 125;
+  if (!can_start(o, c)) {
+    remove_path(container_dir(c.name));  // never started: don't leave it behind
+    return 125;
+  }
   if (!r.detach) return start_attached(ctx, c);
   if (!start_background(o, c)) return 125;
   o.printf("%s\r\n", c.id.c_str());
@@ -1145,7 +1163,7 @@ int cmd_start(Context& ctx, int argc, char** argv) {
     o.printf("%s\r\n", c.name.c_str());  // already running: like Docker, nothing to do
     return 0;
   }
-  if (!python_free(o)) return 1;
+  if (!can_start(o, c)) return 1;
   if (attach) return start_attached(ctx, c);
   if (!start_background(o, c)) return 1;
   o.printf("%s\r\n", c.name.c_str());
@@ -1154,6 +1172,19 @@ int cmd_start(Context& ctx, int argc, char** argv) {
 
 bool stop_one(Tty& o, Container& c) {
   if (!is_running(c)) return true;
+  if (wasmrun::running(c.name)) {
+    if (wasmrun::attached(c.name)) {
+      o.printf("Error: container %s is attached to a terminal; press Ctrl-C there\r\n", c.name.c_str());
+      return false;
+    }
+    if (!wasmrun::stop(c.name, kStopTimeoutMs)) {
+      o.printf("Error: container %s did not stop within %u seconds\r\n", c.name.c_str(),
+               (unsigned)(kStopTimeoutMs / 1000));
+      return false;
+    }
+    sync_state();
+    return true;
+  }
   if (!pyrun::background_running() || c.name != pyrun::background_owner()) {
     o.printf("Error: container %s is attached to another session; press Ctrl-C there\r\n",
              c.name.c_str());
@@ -1190,7 +1221,7 @@ int cmd_stop(Context& ctx, int argc, char** argv, bool restart) {
       continue;
     }
     if (restart) {
-      if (!load_container(c.name, c) || !python_free(o) || !start_background(o, c)) {
+      if (!load_container(c.name, c) || !can_start(o, c) || !start_background(o, c)) {
         rc = 1;
         continue;
       }
@@ -1672,12 +1703,14 @@ int cmd_info(Context& ctx) {
   o.printf("Client: MiniLinux docker %s\r\n\r\nServer:\r\n"
            " Containers: %u\r\n  Running: %d\r\n  Stopped: %u\r\n Images: %u\r\n"
            " Runtimes: MicroPython 1.29, WebAssembly (WAMR 2.4.1 interpreter, WASI preview 1)\r\n"
-           "  one container at a time; WebAssembly memory free: %u KB%s\r\n"
+           "  1 Python container + up to %d WebAssembly containers at once (%d running);\r\n"
+           "  WebAssembly memory free: %u KB%s\r\n"
            " Isolation: own folder as /, own environment and log (no kernel namespaces)\r\n"
            " Operating System: MiniLinux on %s\r\n Docker Root Dir: /var/lib/docker\r\n"
            " Storage free: %u KB\r\n Memory free: %u KB\r\n",
            kVersion, (unsigned)containers.size(), running, (unsigned)(containers.size() - running),
-           (unsigned)images.size(), (unsigned)(wasm_memory_available() / 1024),
+           (unsigned)images.size(), wasmrun::kMaxRunning, wasmrun::running_count(),
+           (unsigned)(wasm_memory_available() / 1024),
            wasm_board_has_psram() ? " (PSRAM)" : "", hal::chip_model(), (unsigned)(fs_free() / 1024),
            (unsigned)(hal::heap_free() / 1024));
   return 0;
@@ -1731,20 +1764,23 @@ int cmd_docker(Context& ctx, int argc, char** argv) {
   return 1;
 }
 
-// At boot: containers that were running are marked exited, then the first one with
-// --restart always starts again in the background.
+// At boot: containers that were running are marked exited, then those with --restart always
+// start again in the background: every WebAssembly one, and the first Python one.
 void docker_boot() {
   const pkg::Package* p = pkg::find("docker");
   if (!p || !pkg::installed(p) || !vfs::exists(kContainers)) return;
   sync_state();
   std::vector<Container> list;
   all_containers(list);
+  bool python_started = false;
   for (auto& c : list) {
     if (!c.restart_always) continue;
+    bool wasm = is_wasm(c);
+    if (!wasm && python_started) continue;  // one Python container at a time
     StreamTty quiet(Serial);  // messages go to the serial console only
     if (start_background(quiet, c)) {
       Serial.printf("[docker] started container %s (--restart always)\r\n", c.name.c_str());
-      return;  // one at a time
+      if (!wasm) python_started = true;
     }
   }
 }
