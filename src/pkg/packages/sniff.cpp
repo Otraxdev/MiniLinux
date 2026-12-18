@@ -170,7 +170,7 @@ int run_sniff(Context& ctx, int argc, char** argv, bool tshark) {
   while (!stop && (count == 0 || shown < count)) {
     Frame f;
     if (xQueueReceive(g_queue, &f, pdMS_TO_TICKS(50)) == pdTRUE) {
-      char ts[16], a1[18], a2[18] = "?";
+      char ts[32], a1[18], a2[18] = "?";
       timestamp(ts, sizeof(ts));
       mac_str(a1, f.a1);
       if (f.has_a2) mac_str(a2, f.a2);
@@ -194,8 +194,9 @@ int run_sniff(Context& ctx, int argc, char** argv, bool tshark) {
   esp_wifi_set_promiscuous(false);
   esp_wifi_set_promiscuous_rx_cb(nullptr);
   QueueHandle_t q = g_queue;
-  g_queue = nullptr;  // stop the callback touching it, then free it
-  vQueueDelete(q);
+  g_queue = nullptr;  // stop the callback touching it,
+  delay(50);          // let a callback already running in the Wi-Fi task finish,
+  vQueueDelete(q);    // then free it
   o.printf("\r\n%d frame%s captured\r\n", shown, shown == 1 ? "" : "s");
   return 0;
 }

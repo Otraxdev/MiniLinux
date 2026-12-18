@@ -64,10 +64,10 @@ bool read_at(File& f, uint32_t off, uint8_t* buf, size_t n) {
   return f.seek(off) && f.read(buf, n) == (int)n;
 }
 
-// Finds the End Of Central Directory record and returns (count, cd_offset).
-bool find_eocd(File& f, uint16_t& count, uint32_t& cd_off) {
+// Searches the last `window` bytes for the End Of Central Directory record.
+bool scan_eocd(File& f, uint32_t window, uint16_t& count, uint32_t& cd_off) {
   uint32_t size = f.size();
-  uint32_t scan = size < 65557 ? size : 65557;
+  uint32_t scan = size < window ? size : window;
   if (scan < 22) return false;
   std::vector<uint8_t> buf(scan);
   if (!read_at(f, size - scan, buf.data(), scan)) return false;
@@ -79,6 +79,12 @@ bool find_eocd(File& f, uint16_t& count, uint32_t& cd_off) {
     }
   }
   return false;
+}
+
+// Finds the End Of Central Directory record: it is at the very end unless the archive
+// has a comment, so look at the last 1 KB first and only then at the most a comment allows.
+bool find_eocd(File& f, uint16_t& count, uint32_t& cd_off) {
+  return scan_eocd(f, 1024, count, cd_off) || (f.size() > 1024 && scan_eocd(f, 65557, count, cd_off));
 }
 
 bool read_central(File& f, std::vector<Entry>& out) {
@@ -359,6 +365,16 @@ int cmd_zip(Context& ctx, int argc, char** argv) {
 
   String op = vfs::resolve(ctx.session.cwd(), out);
   if (!op.endsWith(".zip")) op += ".zip";
+  for (size_t i = 0; i < files.size(); i++)  // never pack the archive into itself
+    if (files[i] == op) {
+      files.erase(files.begin() + i);
+      names.erase(names.begin() + i);
+      break;
+    }
+  if (files.empty()) {
+    o.print("zip: nothing to add\r\n");
+    return 1;
+  }
   File zf = vfs::open(op, "w");
   if (!zf) {
     o.printf("zip: cannot create %s\r\n", out);

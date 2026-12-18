@@ -20,7 +20,7 @@ enum {
 };
 
 constexpr int kCookieSize = 37;
-constexpr int kBlock = 128 * 1024;  // iperf3's default TCP block
+constexpr int kBlock = 16 * 1024;  // TCP block (iperf3's 128 KB default is too big without PSRAM)
 
 void make_cookie(char* c) {
   static const char set[] = "abcdefghijklmnopqrstuvwxyz0123456789";

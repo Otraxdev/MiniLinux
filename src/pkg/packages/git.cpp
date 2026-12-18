@@ -202,6 +202,11 @@ int clone(Context& ctx, int argc, char** argv) {
     return 1;
   }
   String dest = vfs::resolve(ctx.session.cwd(), dest_arg ? dest_arg : repo.c_str());
+  if (vfs::exists(dest) && !vfs::is_dir(dest)) {
+    o.printf("fatal: destination path '%s' already exists and is not a directory.\r\n",
+             dest_arg ? dest_arg : repo.c_str());
+    return 128;
+  }
   if (vfs::exists(dest)) {
     std::vector<vfs::Entry> list;
     const char* e;

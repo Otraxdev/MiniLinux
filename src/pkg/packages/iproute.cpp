@@ -14,8 +14,6 @@ namespace {
 
 bool up() { return WiFi.status() == WL_CONNECTED; }
 
-String mac_nocolon_ok() { return WiFi.macAddress(); }  // "AA:BB:..."
-
 int prefix_len(IPAddress mask) {
   uint32_t m = (uint32_t)mask;
   int bits = 0;
@@ -130,7 +128,7 @@ int cmd_ethtool(Context& ctx, int argc, char** argv) {
   o.print("\tDriver: esp-wifi\r\n");
   if (up()) {
     o.printf("\tSSID: %s\r\n", WiFi.SSID().c_str());
-    o.printf("\tChannel: %d\r\n", WiFi.channel());
+    o.printf("\tChannel: %d\r\n", (int)WiFi.channel());
     long rssi = WiFi.RSSI();
     o.printf("\tSignal: %ld dBm (%s)\r\n", rssi,
              rssi >= -60 ? "excellent" : rssi >= -70 ? "good" : rssi >= -80 ? "fair" : "weak");

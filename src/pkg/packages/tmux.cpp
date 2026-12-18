@@ -31,6 +31,7 @@ struct TmuxSession {
 // Sessions live here between attach/detach, for the life of the board.
 std::vector<TmuxSession> g_sessions;
 int g_next_id = 0;
+bool g_attached = false;  // tmux inside tmux would invalidate the session it runs in
 
 TmuxSession* find_session(const String& name) {
   for (auto& s : g_sessions)
@@ -156,7 +157,18 @@ void help(Tty& o) {
 }
 
 // The interactive loop for an attached session. Returns when detached or empty.
+void attach_loop(Context& ctx, TmuxSession& s);
+
+// Attaches, and puts the shell's folder back afterwards (windows have their own).
 void attach(Context& ctx, TmuxSession& s) {
+  String outer_cwd = ctx.session.cwd();
+  g_attached = true;
+  attach_loop(ctx, s);
+  g_attached = false;
+  ctx.session.set_cwd(outer_cwd);
+}
+
+void attach_loop(Context& ctx, TmuxSession& s) {
   term::clear(ctx.out);
   ctx.out.printf("[attached to tmux session %s; Ctrl-b d detaches, Ctrl-b ? for keys]\r\n",
                  s.name.c_str());
@@ -261,6 +273,10 @@ TmuxSession& create_session(const String& name) {
 int cmd_tmux(Context& ctx, int argc, char** argv) {
   Tty& o = ctx.out;
   const char* sub = argc > 1 ? argv[1] : "";
+  if (g_attached) {
+    o.print("sessions should be nested with care: already inside tmux (Ctrl-b d detaches)\r\n");
+    return 1;
+  }
   const char* name = nullptr;
   for (int i = 1; i < argc; i++)
     if ((!strcmp(argv[i], "-s") || !strcmp(argv[i], "-t")) && i + 1 < argc) name = argv[++i];

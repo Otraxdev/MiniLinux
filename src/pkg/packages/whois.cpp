@@ -22,7 +22,8 @@ bool ask(const char* server, const char* query, String& out, String* err) {
   uint32_t last = millis();
   while (c.connected() || c.available()) {
     while (c.available()) {
-      out += (char)c.read();
+      char ch = (char)c.read();
+      if (ch != '\r') out += ch;  // keep plain \n; the terminal \r is added when printing
       last = millis();
       if (out.length() > 16384) {  // keep the reply bounded
         c.stop();

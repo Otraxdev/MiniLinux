@@ -29,6 +29,9 @@ struct Resp {
   int code = -1;
   int size = -1;
   String location, server, extra;
+  // Security headers nikto looks at (collected on every request with want_headers).
+  bool xfo = false, xcto = false, hsts = false, csp = false;
+  String cookie;
 };
 
 // Issues one request (no redirect following, so 301/302/403 are visible).
@@ -43,8 +46,10 @@ Resp request(const String& url, const char* method, bool want_headers) {
   client.setTimeout(8000);
   client.setConnectTimeout(6000);
   client.setUserAgent("gobuster/minilinux");
-  static const char* keys[] = {"Location", "Server", "Content-Length", "WWW-Authenticate"};
-  if (want_headers) client.collectHeaders(keys, 4);
+  static const char* keys[] = {"Location", "Server", "WWW-Authenticate", "X-Frame-Options",
+                               "X-Content-Type-Options", "Strict-Transport-Security",
+                               "Content-Security-Policy", "Set-Cookie"};
+  if (want_headers) client.collectHeaders(keys, sizeof(keys) / sizeof(keys[0]));
   bool ok;
   if (https) {
     secure = new NetworkClientSecure();
@@ -67,6 +72,11 @@ Resp request(const String& url, const char* method, bool want_headers) {
       r.location = client.header("Location");
       r.server = client.header("Server");
       if (client.header("WWW-Authenticate").length()) r.extra = "auth required";
+      r.xfo = client.hasHeader("X-Frame-Options");
+      r.xcto = client.hasHeader("X-Content-Type-Options");
+      r.hsts = client.hasHeader("Strict-Transport-Security");
+      r.csp = client.hasHeader("Content-Security-Policy");
+      r.cookie = client.header("Set-Cookie");
     }
   }
   client.end();
@@ -212,49 +222,16 @@ int cmd_nikto(Context& ctx, int argc, char** argv) {
   o.printf("+ Server:         %s\r\n", root.server.length() ? root.server.c_str() : "(not sent)");
   o.printf("+ Root (/):       HTTP %d\r\n", root.code);
 
-  // Missing security headers (fetch returns them via collectHeaders in request()).
-  // We re-request with a wider header set to inspect security headers.
-  {
-    HTTPClient c;
-    NetworkClientSecure* secure = nullptr;
-    NetworkClient* plain = nullptr;
-    bool https = base.startsWith("https://");
-    c.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-    c.useHTTP10(true);
-    c.setTimeout(8000);
-    static const char* keys[] = {"X-Frame-Options", "X-Content-Type-Options",
-                                 "Strict-Transport-Security", "Content-Security-Policy",
-                                 "Set-Cookie"};
-    c.collectHeaders(keys, 5);
-    bool ok;
-    if (https) {
-      secure = new NetworkClientSecure();
-      secure->setCACertBundle(kCaBundleStart, kCaBundleEnd - kCaBundleStart);
-      ok = c.begin(*secure, base + "/");
-    } else {
-      plain = new NetworkClient();
-      ok = c.begin(*plain, base + "/");
-    }
-    if (ok && c.GET() > 0) {
-      if (!c.header("X-Frame-Options").length())
-        o.print("+ Missing header: X-Frame-Options (clickjacking protection).\r\n");
-      if (!c.header("X-Content-Type-Options").length())
-        o.print("+ Missing header: X-Content-Type-Options (MIME-sniffing protection).\r\n");
-      if (https && !c.header("Strict-Transport-Security").length())
-        o.print("+ Missing header: Strict-Transport-Security (HSTS).\r\n");
-      if (!c.header("Content-Security-Policy").length())
-        o.print("+ Missing header: Content-Security-Policy.\r\n");
-      String cookie = c.header("Set-Cookie");
-      if (cookie.length()) {
-        String low = cookie;
-        low.toLowerCase();
-        if (low.indexOf("httponly") < 0)
-          o.print("+ Cookie set without the HttpOnly flag.\r\n");
-      }
-    }
-    c.end();
-    delete secure;
-    delete plain;
+  // Missing security headers, from the same request.
+  if (!root.xfo) o.print("+ Missing header: X-Frame-Options (clickjacking protection).\r\n");
+  if (!root.xcto) o.print("+ Missing header: X-Content-Type-Options (MIME-sniffing protection).\r\n");
+  if (base.startsWith("https://") && !root.hsts)
+    o.print("+ Missing header: Strict-Transport-Security (HSTS).\r\n");
+  if (!root.csp) o.print("+ Missing header: Content-Security-Policy.\r\n");
+  if (root.cookie.length()) {
+    String low = root.cookie;
+    low.toLowerCase();
+    if (low.indexOf("httponly") < 0) o.print("+ Cookie set without the HttpOnly flag.\r\n");
   }
 
   // Interesting paths (sensitive files and common admin endpoints).

@@ -111,7 +111,8 @@ String ipv6(const uint8_t* p) {
 // error) and fills `answers`. `server` is filled with the resolver used.
 int query(const char* name, uint16_t qtype, std::vector<Answer>& answers, String& server,
           int& qms) {
-  IPAddress dns = WiFi.dnsIP();
+  IPAddress dns;  // a server the caller named (dig @8.8.8.8), else the board's resolver
+  if (!server.length() || !dns.fromString(server)) dns = WiFi.dnsIP();
   if (dns == IPAddress()) dns = IPAddress(8, 8, 8, 8);
   server = dns.toString();
 
@@ -231,12 +232,23 @@ int cmd_dig(Context& ctx, int argc, char** argv) {
   const char* name = nullptr;
   uint16_t qtype = T_A;
   bool have_type = false, short_out = false;
+  String server;  // @SERVER, else the board's resolver
+  int words = 0;  // plain words: NAME and maybe TYPE
+  for (int i = 1; i < argc; i++)
+    if (argv[i][0] != '+' && argv[i][0] != '@') words++;
   for (int i = 1; i < argc; i++) {
+    uint16_t t;
     if (!strcmp(argv[i], "+short")) short_out = true;
-    else if (argv[i][0] == '+' || argv[i][0] == '@') continue;  // ignored options/@server
-    else if (!have_type && type_by_name(argv[i], qtype) && name) have_type = true;
-    else if (type_by_name(argv[i], qtype) && !name) { /* type before name */ have_type = true; }
-    else name = argv[i];
+    else if (argv[i][0] == '+') continue;  // other +options: ignored
+    else if (argv[i][0] == '@') server = argv[i] + 1;
+    else if (!have_type && words > 1 && type_by_name(argv[i], t)) {  // "dig MX x.com" / "dig x.com MX"
+      qtype = t;
+      have_type = true;
+    } else if (!name) name = argv[i];
+  }
+  if (server.length() && !IPAddress().fromString(server)) {
+    o.printf("dig: @%s: give the server as an IP address\r\n", server.c_str());
+    return 2;
   }
   if (!name) {
     o.print("usage: dig [TYPE] NAME [+short]   TYPE: A AAAA NS CNAME MX TXT SOA PTR\r\n");
@@ -247,7 +259,6 @@ int cmd_dig(Context& ctx, int argc, char** argv) {
     return 2;
   }
   std::vector<Answer> ans;
-  String server;
   int qms = 0;
   int rc = query(name, qtype, ans, server, qms);
   if (rc < 0) {

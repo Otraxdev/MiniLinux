@@ -141,6 +141,11 @@ int cmd_rsync(Context& ctx, int argc, char** argv) {
       bool slash = len && (src[len - 1] == '/');
       // "dir/" copies the contents into DEST; "dir" copies the folder into DEST.
       String target = slash ? destp : vfs::join(destp, vfs::basename(srcp));
+      // A target inside the source would copy into itself until the flash is full.
+      if (target == srcp || target.startsWith(srcp == "/" ? srcp : srcp + "/")) {
+        o.printf("rsync: %s is inside %s: that would copy it into itself\r\n", dest, src);
+        return 1;
+      }
       if (!sync_dir(srcp, target, op, &err)) {
         o.printf("rsync: %s\r\n", err.c_str());
         return 1;
