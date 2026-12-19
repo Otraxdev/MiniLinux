@@ -347,11 +347,11 @@ files apart from the rest of the board, but it is not a security sandbox: only r
 
 | Board | Status | PlatformIO env |
 |---|---|---|
-| ESP32-C6 DevKit | ✅ tested on hardware | `esp32-c6` |
-| ESP32 (classic) | 🟡 builds, not tested on hardware yet | `esp32` |
-| ESP32-S3 N8R8 (8 MB PSRAM) | 🟡 builds, not tested on hardware yet; runs Docker Hub WebAssembly images | `esp32-s3-psram` |
-| ESP32-C3 / S2 / S3 | ⚪ configured, not built or tested yet | `esp32-c3`, `esp32-s2`, `esp32-s3` |
-| ESP8266 | ⚪ planned (telnet, reduced command set) | `esp8266` |
+| ESP32-C6 DevKit | ✅ Works | `esp32-c6` |
+| ESP32 (classic) | ✅ Works | `esp32` |
+| ESP32-S3 N8R8 (8 MB PSRAM) | ✅ Works | `esp32-s3-psram` |
+| ESP32-C3 / S2 / S3 | ⚪ Planned | `esp32-c3`, `esp32-s2`, `esp32-s3` |
+| ESP8266 | ⚪ Planned (telnet, reduced command set) | `esp8266` |
 
 ## Build from source
 
