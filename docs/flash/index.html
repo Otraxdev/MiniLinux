@@ -4,61 +4,238 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Install MiniLinux on your ESP32</title>
+  <meta name="description" content="Install MiniLinux on an ESP32 board from your browser, connect it to Wi-Fi and log in over SSH.">
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #0b1220; color: #e2e8f0; }
-    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
-    img.banner { width: 100%; border-radius: 16px; }
-    h1 { font-size: 28px; margin: 28px 0 8px; }
-    .card { background: #111a2b; border: 1px solid #1f2a3d; border-radius: 14px; padding: 20px 22px; margin: 20px 0; }
-    ol { padding-left: 22px; } li { margin: 6px 0; }
-    code { background: #1e293b; padding: 2px 6px; border-radius: 6px; }
-    a { color: #60a5fa; }
-    .muted { color: #94a3b8; font-size: 14px; }
+    :root {
+      --paper: #eef1f4; --surface: #ffffff; --ink: #1d2733; --muted: #5f6b78; --rule: #d3d9e0;
+      --label: #ffd23f; --label-ink: #1d2733; --term: #1d2733; --term-text: #e9edf1; --term-dim: #9fb0c0;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #151b22; --surface: #1c242d; --ink: #e6ebf0; --muted: #9aa6b2; --rule: #2c3640;
+              --term: #0d1217; --term-text: #e9edf1; --term-dim: #8a9bab; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink);
+           font: 17px/1.55 ui-rounded, "SF Pro Rounded", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+    a { color: inherit; text-underline-offset: .18em; }
+    a:hover { text-decoration-thickness: 2px; }
+    code, .term { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; }
+    code { font-size: .9em; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: .05em .35em; }
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+
+    .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+    nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.25rem 0; }
+    nav .home { font-weight: 750; font-size: 1.1rem; text-decoration: none; letter-spacing: -.01em; }
+    nav ul { display: flex; gap: 1.25rem; list-style: none; margin: 0; padding: 0; font-size: .95rem; }
+
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 3rem; align-items: center;
+            padding: 2.5rem 0 4rem; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.04; letter-spacing: -.025em; font-weight: 780; margin: 0 0 1.1rem; }
+    .lead { font-size: 1.15rem; margin: 0 0 2rem; max-width: 32rem; }
+    .lead span { color: var(--muted); }
+    .hero img { width: 100%; height: auto; display: block; border-radius: 20px; }
+
     esp-web-install-button button[slot="activate"] {
-      background: #22c55e; color: #052e16; border: 0; border-radius: 10px;
-      font-size: 18px; font-weight: 700; padding: 14px 26px; cursor: pointer; }
-    .warn { border-color: #854d0e; background: #1c1508; }
+      font: inherit; font-size: 1.15rem; font-weight: 750; color: var(--label-ink); background: var(--label);
+      border: 2px solid var(--label-ink); border-radius: 14px; padding: .85rem 1.6rem; cursor: pointer;
+      box-shadow: 0 4px 0 var(--label-ink); }
+    @media (prefers-color-scheme: dark) { esp-web-install-button button[slot="activate"] { border-color: var(--label); box-shadow: none; } }
+    esp-web-install-button button[slot="activate"]:hover { transform: translateY(-1px); box-shadow: 0 5px 0 var(--label-ink); }
+    esp-web-install-button button[slot="activate"]:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--label-ink); }
+    .nope { display: block; max-width: 30rem; padding: .9rem 1.1rem; border: 2px solid var(--ink); border-radius: 14px; font-weight: 600; }
+    .meta { margin: 1.2rem 0 0; color: var(--muted); font-size: .92rem; max-width: 30rem; }
+
+    section { padding: 3.5rem 0; border-top: 1px solid var(--rule); display: grid;
+              grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1rem 4rem; align-items: start; }
+    section > header { position: sticky; top: 1.5rem; }
+    section > div { min-width: 0; }
+    h2 { font-size: 1.75rem; line-height: 1.15; letter-spacing: -.015em; margin: 0 0 .5rem; font-weight: 750; }
+    .intro { color: var(--muted); margin: 0; }
+
+    ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; max-width: 44rem; }
+    ol.steps > li { counter-increment: step; position: relative; padding: 0 0 2.4rem 4.25rem; }
+    ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: -.15rem; width: 2.75rem; height: 2.75rem;
+      display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper);
+      font-weight: 750; font-size: 1.15rem; z-index: 1; }
+    ol.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 1.33rem; top: 2.6rem; bottom: .2rem;
+      width: 2px; background: var(--rule); }
+    ol.steps h3 { font-size: 1.2rem; margin: 0 0 .35rem; font-weight: 700; }
+    ol.steps p { margin: 0 0 .6rem; max-width: 36rem; }
+
+    .term { margin: 1.25rem 0 0; background: var(--term); color: var(--term-text); border-radius: 16px;
+            padding: 1.25rem 1.4rem 1.4rem; font-size: .95rem; line-height: 1.65; overflow-x: auto; }
+    .term .dim { color: var(--term-dim); }
+    .term .prompt { display: block; margin-top: .5rem; font-size: clamp(1.35rem, 3.6vw, 2rem); font-weight: 650; letter-spacing: -.01em; }
+    .cursor { display: inline-block; width: .55em; height: 1.05em; margin-left: .1em; vertical-align: -.15em; background: var(--label); }
+    @media (prefers-reduced-motion: no-preference) { .cursor { animation: blink 1.1s steps(1) infinite; } }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 52rem; border: 1px solid var(--rule);
+               border-radius: 16px; background: var(--surface); }
+    .choices > div { padding: 1.4rem 1.5rem; }
+    .choices > div + div { border-left: 1px solid var(--rule); }
+    .choices h3 { font-size: 1.1rem; margin: 0 0 .5rem; }
+    .choices p { margin: 0 0 .5rem; }
+    .choices p:last-child { margin: 0; color: var(--muted); font-size: .95rem; }
+
+    details { max-width: 44rem; border-bottom: 1px solid var(--rule); }
+    details:first-of-type { border-top: 1px solid var(--rule); }
+    summary { cursor: pointer; padding: 1rem 0; font-weight: 650; list-style: none; display: flex;
+              justify-content: space-between; gap: 1rem; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; font-weight: 500; font-size: 1.3rem; line-height: 1; color: var(--muted); }
+    details[open] summary::after { content: "\2013"; }
+    details p { margin: 0 0 1rem; max-width: 38rem; }
+
+    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .92rem; }
+    footer ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; list-style: none; margin: 0 0 .75rem; padding: 0; }
+
+    @media (max-width: 52rem) {
+      .hero { grid-template-columns: 1fr; gap: 2rem; padding-top: 1rem; }
+      .hero figure { order: -1; }
+      .choices { grid-template-columns: 1fr; }
+      section { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+      section > header { position: static; }
+      .choices > div + div { border-left: 0; border-top: 1px solid var(--rule); }
+    }
+    @media (max-width: 30rem) {
+      body { font-size: 16px; }
+      ol.steps > li { padding-left: 3.5rem; }
+      nav ul { gap: 1rem; }
+    }
+    figure { margin: 0; }
   </style>
 </head>
 <body>
-<main>
-  <img class="banner" src="../banner.svg" alt="MiniLinux">
-  <h1>Install MiniLinux</h1>
-  <p>Plug your board into this computer with USB, then click the button. The installer finds
-     your chip and writes the right firmware at the right place: no settings to choose.</p>
+<div class="wrap">
+  <nav>
+    <a class="home" href="./">MiniLinux</a>
+    <ul>
+      <li><a href="../changelog/">Changelog</a></li>
+      <li><a href="https://github.com/Otraxdev/MiniLinux">Source code</a></li>
+    </ul>
+  </nav>
 
-  <div class="card">
-    <esp-web-install-button manifest="manifest.json">
-      <button slot="activate">Connect &amp; install</button>
-      <span slot="unsupported">Your browser can't talk to USB devices. Use <b>Chrome</b> or <b>Edge</b> on a computer.</span>
-      <span slot="not-allowed">This page must be opened over https.</span>
-    </esp-web-install-button>
-    <p class="muted">Supported: ESP32-C6 (tested), classic ESP32 (builds, not yet tested on hardware).</p>
-  </div>
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Install MiniLinux on your ESP32</h1>
+        <p class="lead">Plug in the board, press Install, and a few minutes later you log in to it over SSH:
+          a shell with files, packages and games. <span>It isn't real Linux, which can't run on these chips;
+          it's a small shell of our own that feels like Debian.</span></p>
+        <esp-web-install-button manifest="manifest.json">
+          <button slot="activate">Install MiniLinux</button>
+          <span slot="unsupported" class="nope">This browser can't talk to USB boards. Open this page in Chrome or Edge
+            on a computer.</span>
+          <span slot="not-allowed" class="nope">Installing only works when this page is opened over https.</span>
+        </esp-web-install-button>
+        <p class="meta">Version 0.2.6. Tested on the ESP32-C6 DevKit. The classic ESP32 build works in theory but
+          hasn't been tried on a board yet.</p>
+      </div>
+      <figure>
+        <img src="../banner.svg" width="1672" height="941"
+             alt="An ESP32 board next to a terminal window and the Linux penguin">
+      </figure>
+    </div>
 
-  <div class="card">
-    <b>After installing</b>
-    <ol>
-      <li>Join the Wi-Fi <code>MiniLinux-Setup-XXXX</code> from your phone (password <code>minilinux</code>).</li>
-      <li>Pick your home Wi-Fi. The page then shows the board's IP address and its first password.</li>
-      <li>Run <code>ssh root@&lt;ip&gt;</code> and choose your own password when asked.</li>
-    </ol>
-  </div>
+    <section aria-labelledby="steps">
+      <header><h2 id="steps">From board to shell</h2>
+      <p class="intro">You need the board, a USB cable, this computer, and a phone to set up the Wi-Fi.</p></header>
+      <div>
+      <ol class="steps">
+        <li>
+          <h3>Plug the board into this computer</h3>
+          <p>Use a cable that carries data; some cables only charge. On the ESP32-C6 DevKit, use the USB port marked
+            <b>UART</b>.</p>
+        </li>
+        <li>
+          <h3>Press Install and pick the board</h3>
+          <p>Choose the board's port from the list. On a new board, let the installer erase it. Writing takes about two
+            minutes: keep the cable in until it says it's done.</p>
+        </li>
+        <li>
+          <h3>Connect it to your Wi-Fi</h3>
+          <p>On your phone, join the Wi-Fi <code>MiniLinux-Setup-XXXX</code> with the password <code>minilinux</code>.
+            A setup page opens; if it doesn't, go to <code>192.168.4.1</code>. Choose your home Wi-Fi. The page then
+            shows the board's address and its first password: write that password down.</p>
+        </li>
+        <li>
+          <h3>Log in</h3>
+          <p>On this computer, open a terminal (PowerShell on Windows) and connect. If <code>minilinux.local</code>
+            doesn't work, use the address from step 3. After the first password, you choose your own.</p>
+          <pre class="term" aria-label="What the first login looks like"><span class="dim">$</span> ssh root@minilinux.local
+<span class="dim">Welcome to MiniLinux, a small Linux-like shell for ESP32/ESP8266.
+This is the first login: choose your own root password now.</span>
+<span class="prompt">root@minilinux:~# <span class="cursor" aria-hidden="true"></span></span></pre>
+        </li>
+      </ol>
+      </div>
+    </section>
 
-  <div class="card warn">
-    <b>Updating a board that already runs MiniLinux?</b> Installing resets its saved Wi-Fi, password
-    and SSH key (your files are kept). You'll set it up again as above, and your SSH app will
-    warn that the host key changed: that is expected.
-  </div>
+    <section aria-labelledby="update">
+      <header><h2 id="update">Updating a board that already runs MiniLinux</h2>
+      <p class="intro">Press Install the same way. The installer asks whether to erase the board first.</p></header>
+      <div>
+      <div class="choices">
+        <div>
+          <h3>Don't erase</h3>
+          <p>Your files and installed packages stay.</p>
+          <p>The Wi-Fi, root password and SSH key are reset, so you set it up again from step 3. Your SSH app warns
+            that the board's key changed; that's expected after an update.</p>
+        </div>
+        <div>
+          <h3>Erase</h3>
+          <p>Everything is removed, files included. The board starts like new.</p>
+          <p>Use this for a fresh start, or when an update with "Don't erase" doesn't boot.</p>
+        </div>
+      </div>
+      </div>
+    </section>
 
-  <p class="muted">No port in the list? On the ESP32-C6 DevKit use the USB port marked <b>UART</b>;
-     you may need the CP210x or CH340 USB driver. ·
-     <a href="../changelog/">Changelog</a> ·
-     <a href="https://github.com/Otraxdev/MiniLinux">Source code</a> ·
-     Installer by <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a></p>
-</main>
+    <section aria-labelledby="help">
+      <header><h2 id="help">Troubleshooting</h2>
+      <p class="intro">The most common problems and what fixes them.</p></header>
+      <div>
+      <details>
+        <summary>The board isn't in the list of ports</summary>
+        <p>Try another cable: charge-only cables are common. On the C6 DevKit, use the port marked UART. Windows may
+          need the USB driver for the board's serial chip: CH343/CH340 or CP210x, from the chip maker's website.</p>
+      </details>
+      <details>
+        <summary>Installing stops at "Connecting" or fails</summary>
+        <p>Hold the BOOT button, press and release RESET, then let go of BOOT and press Install again. Close any
+          other program that has the board open, such as a serial monitor.</p>
+      </details>
+      <details>
+        <summary>The MiniLinux-Setup Wi-Fi doesn't appear</summary>
+        <p>If the board was set up before, it first tries the saved Wi-Fi for about 20 seconds. To open setup anyway,
+          hold BOOT for 3 to 15 seconds and let go. The setup Wi-Fi also appears if the saved one can't be reached.</p>
+      </details>
+      <details>
+        <summary>I lost the first password</summary>
+        <p>It's also printed on the board's serial console when it starts, and the setup page shows it until you
+          change it with <code>passwd</code>.</p>
+      </details>
+      <details>
+        <summary>Can I install from a phone?</summary>
+        <p>Not from an iPhone or iPad: Safari can't talk to USB boards. Chrome on Android may work with a USB-C cable,
+          but a computer is the tested way.</p>
+      </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <ul>
+      <li><a href="../changelog/">Changelog</a></li>
+      <li><a href="https://github.com/Otraxdev/MiniLinux">Source code on GitHub</a></li>
+      <li><a href="https://github.com/Otraxdev/MiniLinux/releases">Firmware downloads</a></li>
+    </ul>
+    <p>The installer is <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>. It runs in your browser
+      and only talks to the board you pick.</p>
+  </footer>
+</div>
 </body>
 </html>
