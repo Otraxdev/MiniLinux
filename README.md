@@ -180,6 +180,18 @@ Modules: `math`, `random`, `json`, `re`, `time`, `os`, `sys`, `collections`, `st
 `socket` (TCP over IPv4: servers and clients, no TLS) and more (`help('modules')`). Pins the board needs (flash, serial console, USB) are protected.
 No `pip` or big libraries; scripts get up to 64 KB of memory.
 
+**File share** ([`examples/fileshare.py`](examples/fileshare.py)): a web page where phones and laptops
+on your Wi-Fi can upload, download and delete files on the board.
+
+```
+apt install python3 wget
+wget -O fileshare.py https://raw.githubusercontent.com/Otraxdev/MiniLinux/main/examples/fileshare.py
+python3 fileshare.py                 # shares /root/share; open http://<board-ip>:8080
+python3 fileshare.py /root/www 80    # another folder and port
+```
+
+There is no password: anyone on your Wi-Fi can use it while it runs. Ctrl-C stops it.
+
 ### Web browsing
 
 `lynx` shows pages as text: type a link's number and Enter to follow it, `g` opens a URL, `s`
