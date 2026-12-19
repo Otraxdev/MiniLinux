@@ -4,38 +4,102 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MiniLinux changelog</title>
+  <meta name="description" content="What changed in each version of MiniLinux, newest first.">
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #0b1220; color: #e2e8f0; }
-    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
-    img.banner { width: 100%; border-radius: 16px; }
-    h1 { font-size: 28px; margin: 28px 0 4px; }
-    .sub { color: #94a3b8; margin: 0 0 8px; }
-    .card { background: #111a2b; border: 1px solid #1f2a3d; border-radius: 14px; padding: 18px 22px; margin: 20px 0; }
-    .card h2 { font-size: 20px; margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .tag { font-size: 13px; font-weight: 700; color: #052e16; background: #22c55e;
-           border-radius: 999px; padding: 2px 10px; }
-    .tag.old { color: #e2e8f0; background: #1f2a3d; }
-    .date { color: #94a3b8; font-size: 14px; font-weight: 400; }
-    ul { padding-left: 20px; margin: 12px 0 4px; } li { margin: 6px 0; }
-    code { background: #1e293b; padding: 2px 6px; border-radius: 6px; font-size: 14px; }
-    a { color: #60a5fa; }
-    .muted { color: #94a3b8; font-size: 14px; }
-    .nav { margin: 4px 0 0; font-size: 15px; }
+    :root {
+      --paper: #eef1f4; --surface: #ffffff; --ink: #1d2733; --muted: #5f6b78; --rule: #d3d9e0;
+      --label: #ffd23f; --label-ink: #1d2733;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #151b22; --surface: #1c242d; --ink: #e6ebf0; --muted: #9aa6b2; --rule: #2c3640; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink);
+           font: 17px/1.55 ui-rounded, "SF Pro Rounded", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+    a { color: inherit; text-underline-offset: .18em; }
+    a:hover { text-decoration-thickness: 2px; }
+    code { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace; font-size: .88em;
+           background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: .05em .35em; }
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+
+    .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+    nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.25rem 0; }
+    nav .home { font-weight: 750; font-size: 1.1rem; text-decoration: none; letter-spacing: -.01em; }
+    nav ul { display: flex; gap: 1.25rem; list-style: none; margin: 0; padding: 0; font-size: .95rem; }
+
+    .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 3rem; align-items: center;
+           padding: 2rem 0 3rem; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.04; letter-spacing: -.025em; font-weight: 780; margin: 0 0 1rem; }
+    .lead { font-size: 1.15rem; margin: 0 0 1.75rem; max-width: 30rem; }
+    .install { display: inline-block; font-weight: 700; text-decoration: none; border: 2px solid var(--ink);
+               border-radius: 12px; padding: .6rem 1.15rem; }
+    .install:hover { background: var(--surface); }
+    .top img { width: 100%; height: auto; display: block; border-radius: 18px; }
+
+    article { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: .75rem 4rem;
+              padding: 2.75rem 0; border-top: 1px solid var(--rule); scroll-margin-top: 1rem; }
+    article > header { position: sticky; top: 1.5rem; align-self: start; }
+    article h2 { margin: 0; font-size: 2.6rem; line-height: 1; letter-spacing: -.03em; font-weight: 780;
+                 font-variant-numeric: tabular-nums; }
+    article h2 a { text-decoration: none; }
+    article h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+    .date { margin: .55rem 0 0; color: var(--muted); }
+    .tag { display: inline-block; margin: .7rem 0 0; font-size: .85rem; font-weight: 700; border-radius: 8px;
+           padding: .15rem .55rem; border: 1px solid var(--rule); color: var(--muted); }
+    .tag.latest { background: var(--label); color: var(--label-ink); border-color: var(--label-ink); }
+    @media (prefers-color-scheme: dark) { .tag.latest { border-color: var(--label); } }
+    article ul { margin: 0; padding: 0 0 0 1.1rem; max-width: 42rem; }
+    article li { margin: 0 0 .75rem; padding-left: .25rem; }
+    article li::marker { color: var(--muted); }
+    article li:last-child { margin-bottom: 0; }
+
+    footer { padding: 2.5rem 0 3rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: .92rem; }
+    footer ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; list-style: none; margin: 0 0 .75rem; padding: 0; }
+    footer p { margin: 0; }
+
+    @media (max-width: 52rem) {
+      .top { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding-top: 1rem; }
+      .top figure { order: -1; }
+      article { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: 2.25rem 0; }
+      article > header { position: static; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+      article h2 { font-size: 2.1rem; }
+      .date, .tag { margin: 0; }
+    }
+    @media (max-width: 30rem) { body { font-size: 16px; } nav ul { gap: 1rem; } }
+    figure { margin: 0; }
   </style>
 </head>
 <body>
-<main>
-  <img class="banner" src="../banner.svg" alt="MiniLinux">
-  <h1>Changelog</h1>
-  <p class="sub">What's new in each version of MiniLinux. Newest first.</p>
-  <p class="nav"><a href="../flash/">Install or update</a> ·
-     <a href="https://github.com/Otraxdev/MiniLinux/releases">Downloads</a> ·
-     <a href="https://github.com/Otraxdev/MiniLinux">Source code</a></p>
+<div class="wrap">
+  <nav>
+    <a class="home" href="../flash/">MiniLinux</a>
+    <ul>
+      <li><a href="../flash/">Install</a></li>
+      <li><a href="https://github.com/Otraxdev/MiniLinux">Source code</a></li>
+    </ul>
+  </nav>
 
-  <div class="card">
-    <h2>0.2.6 <span class="tag">latest</span> <span class="date">18 Dec 2026</span></h2>
+  <main>
+    <div class="top">
+      <div>
+        <h1>Changelog</h1>
+        <p class="lead">What changed in each version of MiniLinux, newest first. To update a board, install the new
+          version from the install page.</p>
+        <a class="install" href="../flash/">Install or update</a>
+      </div>
+      <figure>
+        <img src="../banner.svg" width="1672" height="941"
+             alt="An ESP32 board next to a terminal window and the Linux penguin">
+      </figure>
+    </div>
+
+  <article id="v0.2.6">
+    <header>
+      <h2><a href="#v0.2.6">0.2.6</a></h2>
+      <p class="date">18 Dec 2026</p>
+      <p class="tag latest">Latest</p>
+    </header>
     <ul>
       <li><b>Network tools.</b> <code>traceroute</code>, <code>mtr</code>, <code>dnsutils</code>
           (<code>dig</code>, <code>nslookup</code>, <code>host</code>), <code>whois</code>,
@@ -54,10 +118,13 @@
       <li><b>Fix: <code>docker pull</code>.</b> Images from Docker Hub failed with "the layer was
           cut short".</li>
     </ul>
-  </div>
+  </article>
 
-  <div class="card">
-    <h2>0.2.5 <span class="date">18 Dec 2026</span></h2>
+  <article id="v0.2.5">
+    <header>
+      <h2><a href="#v0.2.5">0.2.5</a></h2>
+      <p class="date">18 Dec 2026</p>
+    </header>
     <ul>
       <li><b>Web servers in containers.</b> <code>docker run -d -p 8080:80 hello-web</code> starts
           a small web server for the files in <code>/www</code>; open
@@ -69,10 +136,13 @@
       <li><b>Fix: Python modules in <code>/lib</code>.</b> <code>import mymodule</code> now finds
           <code>/lib/mymodule.py</code>; before, <code>/lib</code> was never searched.</li>
     </ul>
-  </div>
+  </article>
 
-  <div class="card">
-    <h2>0.2.4 <span class="date">17 Dec 2026</span></h2>
+  <article id="v0.2.4">
+    <header>
+      <h2><a href="#v0.2.4">0.2.4</a></h2>
+      <p class="date">17 Dec 2026</p>
+    </header>
     <ul>
       <li><b>docker.</b> <code>apt install docker</code> adds MiniLinux's own small Docker (not the
           real one, which needs the Linux kernel). Containers run MicroPython or WebAssembly
@@ -83,10 +153,13 @@
       <li><b>Docker Hub.</b> <code>docker pull</code> downloads WebAssembly (wasi/wasm) images over
           HTTPS and checks every layer's SHA-256. Big images need an ESP32-S3 with PSRAM.</li>
     </ul>
-  </div>
+  </article>
 
-  <div class="card">
-    <h2>0.2.3 <span class="date">17 Dec 2026</span></h2>
+  <article id="v0.2.3">
+    <header>
+      <h2><a href="#v0.2.3">0.2.3</a></h2>
+      <p class="date">17 Dec 2026</p>
+    </header>
     <ul>
       <li><b>vim.</b> <code>apt install vim</code> adds a vim-style editor (MiniLinux's own, not
           the real Vim): NORMAL and INSERT modes, <code>dd</code> <code>yy</code> <code>p</code>,
@@ -97,10 +170,13 @@
           colours for C/Arduino, Python, JavaScript, JSON, shell, HTML, CSS, config files and
           Markdown. <code>:syntax off</code> / <code>:syntax on</code> toggle them.</li>
     </ul>
-  </div>
+  </article>
 
-  <div class="card">
-    <h2>0.2.2 <span class="date">17 Dec 2026</span></h2>
+  <article id="v0.2.2">
+    <header>
+      <h2><a href="#v0.2.2">0.2.2</a></h2>
+      <p class="date">17 Dec 2026</p>
+    </header>
     <ul>
       <li><b>Power commands.</b> <code>reboot now</code> restarts the board.
           <code>shutdown</code>, <code>halt</code> and <code>poweroff</code> stop it: the board
@@ -108,10 +184,13 @@
           reboots instead. Your files are kept.</li>
       <li>The on-board <code>/root/README.txt</code> now lists the power commands.</li>
     </ul>
-  </div>
+  </article>
 
-  <div class="card">
-    <h2>0.2.1 <span class="date">17 Dec 2026</span></h2>
+  <article id="v0.2.1">
+    <header>
+      <h2><a href="#v0.2.1">0.2.1</a></h2>
+      <p class="date">17 Dec 2026</p>
+    </header>
     <ul>
       <li><b>Host a website.</b> <code>httpd</code> serves a folder of files (default
           <code>/root/www</code>) to any device on your Wi-Fi. Files only; a folder without
@@ -125,10 +204,14 @@
           <code>wc</code>, <code>sort</code>, <code>uniq</code>, <code>cut</code>, <code>seq</code>,
           <code>du</code>).</li>
     </ul>
-  </div>
+  </article>
 
-  <div class="card">
-    <h2>0.2.0 <span class="tag old">first release</span> <span class="date">17 Dec 2026</span></h2>
+  <article id="v0.2.0">
+    <header>
+      <h2><a href="#v0.2.0">0.2.0</a></h2>
+      <p class="date">17 Dec 2026</p>
+      <p class="tag">First release</p>
+    </header>
     <ul>
       <li>A Debian-flavoured shell for ESP32 boards over SSH: a real filesystem that survives a
           reboot, users and passwords, and the everyday commands
@@ -140,10 +223,18 @@
       <li>Wi-Fi setup over a captive portal, and a browser-based flasher so you don't need any
           tools installed.</li>
     </ul>
-  </div>
+  </article>
 
-  <p class="muted">Full notes and firmware downloads for every version are on the
-     <a href="https://github.com/Otraxdev/MiniLinux/releases">GitHub releases page</a>.</p>
-</main>
+  </main>
+
+  <footer>
+    <ul>
+      <li><a href="../flash/">Install or update</a></li>
+      <li><a href="https://github.com/Otraxdev/MiniLinux/releases">Firmware downloads</a></li>
+      <li><a href="https://github.com/Otraxdev/MiniLinux">Source code on GitHub</a></li>
+    </ul>
+    <p>Full release notes and the firmware files for every version are on the GitHub releases page.</p>
+  </footer>
+</div>
 </body>
 </html>
